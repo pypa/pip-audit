@@ -115,12 +115,19 @@ For example, using `pip-audit` via `pre-commit` to audit a requirements file:
     hooks:
       -   id: pip-audit
           args: ["-r", "requirements.txt"]
+          # Run only when this dependency file changes.
+          files: '^requirements[.]txt$'
 
 ci:
   # Leave pip-audit to only run locally and not in CI
   # pre-commit.ci does not allow network calls
   skip: [pip-audit]
 ```
+
+The `files` pattern must match the dependency inputs that your hook actually audits. This example
+matches only `requirements.txt`; change the pattern when auditing a `pyproject.toml`, lockfile,
+project directory, or another input. There is no single filter that is correct for every
+`pip-audit` invocation.
 
 Any `pip-audit` arguments documented below can be passed.
 
