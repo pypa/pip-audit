@@ -8,6 +8,10 @@ All versions prior to 0.0.9 are untracked.
 
 ## [Unreleased]
 
+### Added
+
+* CycloneDX SBOM output now includes vulnerability publication dates when available.
+
 ### Fixed
 
 * Editable requirements skipped with `--skip-editable` no longer require a hash
