@@ -1,10 +1,13 @@
 import json
 import xml.etree.ElementTree as ET
+from datetime import datetime
 
 import pretend  # type: ignore
 import pytest
+from packaging.version import Version
 
 from pip_audit._format import CycloneDxFormat
+from pip_audit._service.interface import ResolvedDependency, VulnerabilityResult
 
 
 @pytest.mark.parametrize(
@@ -97,15 +100,31 @@ def test_cyclonedx_vulnerabilities_linked_to_components(vuln_data):
                 f"Vulnerability {vuln.get('id')} references unknown bom-ref: {vuln_ref}"
             )
 
-            # Track that this component has a vulnerability linked to it
+            # Track which component this vulnerability references
             for comp_name, comp_ref in component_bomrefs.items():
                 if comp_ref == vuln_ref:
                     components_with_vulns.add(comp_name)
 
     # Verify that components with vulnerabilities in vuln_data have them linked in output
-    # (This ensures the linking is actually working, not just present but wrong)
     for dep, vulns in vuln_data.items():
-        if vulns:  # If this dependency has vulnerabilities
+        if vulns:
             assert dep.name in components_with_vulns, (
                 f"Component {dep.name} has vulnerabilities but they're not properly linked"
             )
+
+
+def test_cyclonedx_vulnerability_published_date():
+    published = datetime(2024, 1, 2, 3, 4, 5)
+    dependency = ResolvedDependency(name="example", version=Version("1.0.0"))
+    vulnerability = VulnerabilityResult(
+        id="CVE-2024-1234",
+        description="Example vulnerability",
+        fix_versions=[],
+        aliases=set(),
+        published=published,
+    )
+    formatter = CycloneDxFormat(inner_format=CycloneDxFormat.InnerFormat.Json)
+
+    data = json.loads(formatter.format({dependency: [vulnerability]}, []))
+
+    assert data["vulnerabilities"][0]["published"].startswith("2024-01-02T03:04:05")
