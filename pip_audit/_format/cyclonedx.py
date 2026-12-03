@@ -40,6 +40,7 @@ def _pip_audit_result_to_bom(
                 id=vuln.id,
                 description=vuln.description,
                 recommendation="Upgrade",
+                published=vuln.published,
                 # BomTarget expects str in type hints, but accepts BomRef at runtime
                 affects=[BomTarget(ref=c.bom_ref)],  # type: ignore[arg-type]
             )
