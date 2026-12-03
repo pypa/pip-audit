@@ -113,7 +113,10 @@ def test_cyclonedx_vulnerabilities_linked_to_components(vuln_data):
             )
 
 
-def test_cyclonedx_vulnerability_published_date():
+@pytest.mark.parametrize(
+    "inner", [CycloneDxFormat.InnerFormat.Json, CycloneDxFormat.InnerFormat.Xml]
+)
+def test_cyclonedx_vulnerability_published_date(inner):
     published = datetime(2024, 1, 2, 3, 4, 5)
     dependency = ResolvedDependency(name="example", version=Version("1.0.0"))
     vulnerability = VulnerabilityResult(
@@ -123,8 +126,15 @@ def test_cyclonedx_vulnerability_published_date():
         aliases=set(),
         published=published,
     )
-    formatter = CycloneDxFormat(inner_format=CycloneDxFormat.InnerFormat.Json)
+    formatter = CycloneDxFormat(inner_format=inner)
 
-    data = json.loads(formatter.format({dependency: [vulnerability]}, []))
+    output = formatter.format({dependency: [vulnerability]}, [])
 
-    assert data["vulnerabilities"][0]["published"].startswith("2024-01-02T03:04:05")
+    if inner is CycloneDxFormat.InnerFormat.Json:
+        data = json.loads(output)
+        assert data["vulnerabilities"][0]["published"].startswith("2024-01-02T03:04:05")
+    else:
+        root = ET.fromstring(output)
+        published_element = root.find(".//{*}published")
+        assert published_element is not None
+        assert published_element.text.startswith("2024-01-02T03:04:05")
