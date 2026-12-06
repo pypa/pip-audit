@@ -260,6 +260,83 @@ def test_requirement_source_fix_multiple_files(req_file):
     )
 
 
+def test_requirement_source_fix_multiple_files_only_fixes_declaring_file(req_file):
+    # A dependency is only declared in one of the files, so the other file must not be rewritten.
+    _check_fixes(
+        ["flask==0.5", "requests==2.0"],
+        ["flask==1.0", "requests==2.0"],
+        [req_file(), req_file()],
+        [
+            ResolvedFixVersion(
+                dep=ResolvedDependency(name="flask", version=Version("0.5")),
+                version=Version("1.0"),
+            )
+        ],
+    )
+
+
+def test_requirement_source_fix_multiple_files_subdep_added_once(req_file, monkeypatch):
+    logger = pretend.stub(warning=pretend.call_recorder(lambda s: None))
+    monkeypatch.setattr(requirement, "logger", logger)
+
+    # A subdependency is not declared in any file. It only needs to be pinned once because `pip`
+    # resolves all the requirements files as a single environment.
+    _check_fixes(
+        ["flask==0.5", "requests==2.0"],
+        [
+            "flask==0.5\n    # pip-audit: subdependency explicitly fixed\njinja2==3.0",
+            "requests==2.0",
+        ],
+        [req_file(), req_file()],
+        [
+            ResolvedFixVersion(
+                dep=ResolvedDependency(name="jinja2", version=Version("2.0")),
+                version=Version("3.0"),
+            )
+        ],
+    )
+    assert len(logger.warning.calls) == 1
+
+
+def test_requirement_source_fix_multiple_files_subdep_ignores_inactive_declaration(req_file):
+    # A declaration under an inactive marker does not contribute to resolution, so the
+    # subdependency must still be pinned in the first file.
+    _check_fixes(
+        ["requests==2.0", 'flask==0.5; python_version < "3.0"'],
+        [
+            "requests==2.0\n    # pip-audit: subdependency explicitly fixed\nflask==1.0",
+            'flask==1.0; python_version < "3.0"',
+        ],
+        [req_file(), req_file()],
+        [
+            ResolvedFixVersion(
+                dep=ResolvedDependency(name="flask", version=Version("0.5")),
+                version=Version("1.0"),
+            )
+        ],
+    )
+
+
+def test_requirement_source_fix_subdep_appends_newline(req_file):
+    # The file may not end with a newline, so the appended pin needs one of its own.
+    req_path = req_file()
+    with open(req_path, "w") as f:
+        f.write("flask==0.5")
+
+    source = requirement.RequirementSource([req_path])
+    source.fix(
+        ResolvedFixVersion(
+            dep=ResolvedDependency(name="jinja2", version=Version("2.0")),
+            version=Version("3.0"),
+        )
+    )
+
+    with open(req_path) as f:
+        assert (
+            f.read() == "flask==0.5\n    # pip-audit: subdependency explicitly fixed\njinja2==3.0\n"
+        )
+
+
 def test_requirement_source_fix_specifier_match(req_file):
     _check_fixes(
         ["flask<1.0", "requests==2.0\nflask<=0.6"],

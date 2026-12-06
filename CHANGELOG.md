@@ -17,6 +17,11 @@ All versions prior to 0.0.9 are untracked.
 * Deduplicate vulnerability results that share the same PYSEC identifier.
   ([#1068](https://github.com/pypa/pip-audit/issues/1068))
 
+* `--fix` now only rewrites requirements files that declare the fixed
+  dependency. A fixed subdependency is pinned in a single file instead of
+  every file passed with `-r`.
+  ([#633](https://github.com/pypa/pip-audit/issues/633))
+
 ## [2.10.1]
 
 ### Fixed

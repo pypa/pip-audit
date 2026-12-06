@@ -200,13 +200,22 @@ class RequirementSource(DependencySource):
                     shutil.copyfileobj(f, tmp_file)
 
             try:
-                # Now fix the files inplace
+                # Now fix the files inplace. A dependency is only declared in the files that
+                # explicitly list it for the current environment, so only those files need to be
+                # rewritten.
+                fixed_any = False
                 for filename in self._filenames:
                     self.state.update_state(
                         f"Fixing dependency {fix_version.dep.name} ({fix_version.dep.version} => "
                         f"{fix_version.version})"
                     )
-                    self._fix_file(filename, fix_version)
+                    fixed_any |= self._fix_file(filename, fix_version)
+
+                # If the vulnerable dependency is not declared in any of the requirements files, it
+                # is a subdependency. The files are resolved as a single environment, so pinning it
+                # once, in the first file, is sufficient.
+                if not fixed_any and self._filenames:
+                    self._add_subdependency_fix(self._filenames[0], fix_version)
             except Exception as e:
                 logger.warning(
                     f"encountered an exception while applying fixes, recovering original files: {e}"
@@ -214,7 +223,7 @@ class RequirementSource(DependencySource):
                 self._recover_files(tmp_files)
                 raise e
 
-    def _fix_file(self, filename: Path, fix_version: ResolvedFixVersion) -> None:
+    def _fix_file(self, filename: Path, fix_version: ResolvedFixVersion) -> bool:
         # Reparse the requirements file. We want to rewrite each line to the new requirements file
         # and only modify the lines that we're fixing.
         #
@@ -247,38 +256,47 @@ class RequirementSource(DependencySource):
                     f"requirement file {filename} has invalid requirement: {str(req)}"
                 )
 
-        # Now write out the new requirements file
-        with filename.open("w") as f:
-            found = False
-            for req in reqs:
-                if (
-                    isinstance(req, InstallRequirement)
-                    and canonicalize_name(req.name) == fix_version.dep.canonical_name
+        fixed = False
+        # Track whether this file declares the dependency for the current environment. A
+        # declaration under an inactive marker does not contribute to resolution, so it must not
+        # suppress the subdependency pin in another file, even though its specifier is still fixed.
+        declared = False
+        for req in reqs:
+            if (
+                isinstance(req, InstallRequirement)
+                and canonicalize_name(req.name) == fix_version.dep.canonical_name
+            ):
+                fixed = True
+                if req.marker is None or req.marker.evaluate():
+                    declared = True
+                if req.specifier.contains(fix_version.dep.version) and not req.specifier.contains(
+                    fix_version.version
                 ):
-                    found = True
-                    if req.specifier.contains(
-                        fix_version.dep.version
-                    ) and not req.specifier.contains(fix_version.version):
-                        req.req.specifier = SpecifierSet(f"=={fix_version.version}")
-                print(req.dumps(), file=f)
+                    req.req.specifier = SpecifierSet(f"=={fix_version.version}")
 
-            # The vulnerable dependency may not be explicitly listed in the requirements file if it
-            # is a subdependency of a requirement. In this case, we should explicitly add the fixed
-            # dependency into the requirements file.
-            #
-            # To know whether this is the case, we'll need to resolve dependencies if we haven't
-            # already in order to figure out whether this subdependency belongs to this file or
-            # another.
-            if not found:
-                logger.warning(
-                    "added fixed subdependency explicitly to requirements file "
-                    f"{filename}: {fix_version.dep.canonical_name}"
-                )
-                print(
-                    "    # pip-audit: subdependency explicitly fixed",
-                    file=f,
-                )
-                print(f"{fix_version.dep.canonical_name}=={fix_version.version}", file=f)
+        # Rewrite the file only if it contains the dependency, so files that the fix does not touch
+        # are left byte-for-byte unchanged.
+        if fixed:
+            with filename.open("w") as f:
+                for req in reqs:
+                    print(req.dumps(), file=f)
+
+        return declared
+
+    def _add_subdependency_fix(self, filename: Path, fix_version: ResolvedFixVersion) -> None:
+        # The vulnerable dependency may not be explicitly listed in any requirements file if it is
+        # a subdependency of a requirement. In this case, we should explicitly add the fixed
+        # dependency into one requirements file.
+        logger.warning(
+            "added fixed subdependency explicitly to requirements file "
+            f"{filename}: {fix_version.dep.canonical_name}"
+        )
+        with filename.open("r+") as f:
+            contents = f.read()
+            if contents and not contents.endswith("\n"):
+                f.write("\n")
+            f.write("    # pip-audit: subdependency explicitly fixed\n")
+            f.write(f"{fix_version.dep.canonical_name}=={fix_version.version}\n")
 
     def _recover_files(self, tmp_files: list[IO[str]]) -> None:
         for filename, tmp_file in zip(self._filenames, tmp_files, strict=True):
