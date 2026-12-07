@@ -20,6 +20,12 @@ def _md_link(text: str, url: str) -> str:
     return f"[{text}]({url})"
 
 
+def _escape_cell(text: str) -> str:
+    """Keep untrusted text inside a single Markdown table cell."""
+    escaped = text.replace("\\", "\\\\").replace("|", "\\|")
+    return escaped.replace("\r\n", "\n").replace("\n", "<br>")
+
+
 class MarkdownFormat(VulnerabilityFormat):
     """
     An implementation of `VulnerabilityFormat` that formats vulnerability results as a set of
@@ -118,10 +124,12 @@ class MarkdownFormat(VulnerabilityFormat):
         if applied_fix is not None:
             vuln_text += f" | {self._format_applied_fix(applied_fix)}"
         if self.output_aliases:
-            linked_aliases = ", ".join(_md_link(a, vuln_id_url(a)) for a in vuln.aliases)
+            linked_aliases = ", ".join(
+                _md_link(_escape_cell(a), vuln_id_url(a)) for a in vuln.aliases
+            )
             vuln_text += f" | {linked_aliases}"
         if self.output_desc:
-            vuln_text += f" | {vuln.description}"
+            vuln_text += f" | {_escape_cell(vuln.description)}"
         return vuln_text
 
     def _format_fix_versions(self, fix_versions: list[Version]) -> str:
@@ -132,7 +140,7 @@ class MarkdownFormat(VulnerabilityFormat):
             applied_fix = cast(fix.SkippedFixVersion, applied_fix)
             return (
                 f"Failed to fix {applied_fix.dep.canonical_name} ({applied_fix.dep.version}): "
-                f"{applied_fix.skip_reason}"
+                f"{_escape_cell(applied_fix.skip_reason)}"
             )
         applied_fix = cast(fix.ResolvedFixVersion, applied_fix)
         return (
@@ -163,4 +171,4 @@ class MarkdownFormat(VulnerabilityFormat):
         ) + "\n".join(skipped_dep_rows)
 
     def _format_skipped_dep(self, dep: service.SkippedDependency) -> str:
-        return f"{dep.name} | {dep.skip_reason}"
+        return f"{_escape_cell(dep.name)} | {_escape_cell(dep.skip_reason)}"

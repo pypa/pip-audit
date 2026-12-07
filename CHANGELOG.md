@@ -17,6 +17,9 @@ All versions prior to 0.0.9 are untracked.
 * Deduplicate vulnerability results that share the same PYSEC identifier.
   ([#1068](https://github.com/pypa/pip-audit/issues/1068))
 
+* Markdown output now escapes pipes and newlines in vulnerability descriptions,
+  aliases, and skip reasons, so untrusted advisory text cannot create extra table cells.
+
 ## [2.10.1]
 
 ### Fixed
