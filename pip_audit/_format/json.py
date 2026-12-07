@@ -79,7 +79,8 @@ class JsonFormat(VulnerabilityFormat):
             "fix_versions": [str(version) for version in vuln.fix_versions],
         }
         if self.output_aliases:
-            vuln_json["aliases"] = list(vuln.aliases)
+            # Aliases arrive as a set; sort them so the emitted JSON is stable.
+            vuln_json["aliases"] = sorted(vuln.aliases)
         if self.output_desc:
             vuln_json["description"] = vuln.description
         return vuln_json

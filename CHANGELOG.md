@@ -17,6 +17,9 @@ All versions prior to 0.0.9 are untracked.
 * Deduplicate vulnerability results that share the same PYSEC identifier.
   ([#1068](https://github.com/pypa/pip-audit/issues/1068))
 
+* JSON output now emits vulnerability aliases in sorted order, making reports
+  reproducible across runs and Python versions.
+
 ## [2.10.1]
 
 ### Fixed
