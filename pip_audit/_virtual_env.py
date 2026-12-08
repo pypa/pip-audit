@@ -133,7 +133,9 @@ class VirtualEnv(venv.EnvBuilder):
         try:
             run(pip_upgrade_cmd, state=self._state)
         except CalledProcessError as cpe:
-            raise VirtualEnvError(f"Failed to upgrade `pip`: {pip_upgrade_cmd}") from cpe
+            raise VirtualEnvError(
+                _format_subprocess_error("Failed to upgrade `pip`", pip_upgrade_cmd, cpe)
+            ) from cpe
 
         self._state.update_state("Installing package in isolated environment")
 
@@ -165,9 +167,10 @@ class VirtualEnv(venv.EnvBuilder):
             try:
                 run(package_install_cmd, log_stdout=True, state=self._state)
             except CalledProcessError as cpe:
-                # TODO: Propagate the subprocess's error output better here.
                 logger.error(f"internal pip failure: {cpe.stderr}")
-                raise VirtualEnvError(f"Failed to install packages: {package_install_cmd}") from cpe
+                raise VirtualEnvError(
+                    _format_subprocess_error("Failed to install packages", package_install_cmd, cpe)
+                ) from cpe
 
             self._state.update_state("Processing package list from isolated environment")
 
@@ -205,6 +208,15 @@ class VirtualEnv(venv.EnvBuilder):
         for index_url in self._extra_index_urls:
             args.extend(["--extra-index-url", index_url])
         return args
+
+
+def _format_subprocess_error(action: str, cmd: list[str], cpe: CalledProcessError) -> str:
+    """Format a `VirtualEnvError` message with any non-empty subprocess `stderr`."""
+    message = f"{action}: {cmd}"
+    stderr = cpe.stderr.strip()
+    if stderr:
+        return f"{message}\n{stderr}"
+    return message
 
 
 class VirtualEnvError(Exception):
