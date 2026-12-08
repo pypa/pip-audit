@@ -580,6 +580,55 @@ def test_requirement_source_disable_pip_duplicate_dependencies_diff_specifier(re
         list(source.collect())
 
 
+@pytest.mark.parametrize(
+    "first_name,second_name",
+    [("Flask", "flask"), ("my.package", "my-package"), ("my__package", "my_package")],
+)
+def test_requirement_source_disable_pip_normalized_duplicates(req_file, first_name, second_name):
+    source = _init_requirement(
+        [(req_file(), f"{first_name}==1.0"), (req_file(), f"{second_name}==1.0")],
+        disable_pip=True,
+        no_deps=True,
+    )
+
+    assert list(source.collect()) == [ResolvedDependency(first_name, Version("1.0"))]
+
+
+@pytest.mark.parametrize(
+    "first_name,second_name",
+    [("Flask", "flask"), ("my.package", "my-package"), ("my__package", "my_package")],
+)
+def test_requirement_source_disable_pip_normalized_conflicts(req_file, first_name, second_name):
+    source = _init_requirement(
+        [(req_file(), f"{first_name}==1.0"), (req_file(), f"{second_name}==2.0")],
+        disable_pip=True,
+        no_deps=True,
+    )
+
+    with pytest.raises(DependencySourceError, match="duplicate requirements"):
+        list(source.collect())
+
+
+@pytest.mark.parametrize(
+    "first_name,second_name",
+    [("Flask", "flask"), ("my.package", "my-package"), ("my__package", "my_package")],
+)
+def test_requirement_source_fix_normalized_conflicts(req_file, first_name, second_name):
+    path = req_file()
+    original = f"{first_name}==1.0\n{second_name}==2.0"
+    source = _init_requirement([(path, original)])
+
+    with pytest.raises(DependencyFixError, match="duplicate requirements"):
+        source.fix(
+            ResolvedFixVersion(
+                dep=ResolvedDependency(first_name, Version("1.0")),
+                version=Version("3.0"),
+            )
+        )
+
+    assert path.read_text() == original
+
+
 def test_requirement_source_no_double_open(monkeypatch, req_file):
     source = _init_requirement([(req_file(), "flask==2.0.1")])
 

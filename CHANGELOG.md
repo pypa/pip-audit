@@ -10,6 +10,10 @@ All versions prior to 0.0.9 are untracked.
 
 ### Fixed
 
+* Normalize package names when checking duplicate requirements so equivalent
+  spellings are deduplicated and conflicting pins are rejected during collection
+  and fixing.
+
 * Editable requirements skipped with `--skip-editable` no longer require a hash
   when auditing hashed requirements files
   ([#1024](https://github.com/pypa/pip-audit/issues/1024))
