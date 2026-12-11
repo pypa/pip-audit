@@ -160,3 +160,45 @@ def test_audit_dedupes_matching_pysec_ids(dep_source):
     assert len(results[0][1]) == 1
     assert results[0][1][0].id == "PYSEC-2025-1"
     assert results[0][1][0].aliases == {"CVE-2025-0001", "GHSA-abcd-1234"}
+
+
+@pytest.mark.parametrize(
+    "vulns",
+    tuple(
+        itertools.permutations(
+            [
+                VulnerabilityResult(
+                    id="PYSEC-2025-1",
+                    description="PYSEC description",
+                    fix_versions=[Version("1.1.0")],
+                    aliases={"CVE-2025-0001"},
+                ),
+                VulnerabilityResult(
+                    id="GHSA-abcd-1234",
+                    description="GHSA description",
+                    fix_versions=[],
+                    aliases={"CVE-2025-0001", "CVE-2025-0002"},
+                ),
+                VulnerabilityResult(
+                    id="CVE-2025-0002",
+                    description="CVE description",
+                    fix_versions=[],
+                    aliases=set(),
+                ),
+            ]
+        )
+    ),
+)
+def test_audit_dedupes_linked_aliases(dep_source, vulns):
+    class Service(VulnerabilityService):
+        def query(self, spec):
+            return spec, vulns
+
+    source = dep_source()
+    expected = VulnerabilityResult(
+        id="PYSEC-2025-1",
+        description="PYSEC description",
+        fix_versions=[Version("1.1.0")],
+        aliases={"CVE-2025-0001", "CVE-2025-0002", "GHSA-abcd-1234"},
+    )
+    assert list(Auditor(Service()).audit(source)) == [(next(source.collect()), [expected])]

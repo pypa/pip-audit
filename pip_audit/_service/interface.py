@@ -138,11 +138,11 @@ class VulnerabilityResult:
 
     def merge_aliases(self, other: VulnerabilityResult) -> VulnerabilityResult:
         """
-        Merge `other`'s aliases into this result, returning a new result.
+        Merge `other`'s ID and aliases into this result, returning a new result.
         """
 
         # Our own ID should never occur in the alias set.
-        aliases = self.aliases | other.aliases - {self.id}
+        aliases = (self.aliases | other.aliases | {other.id}) - {self.id}
         return replace(self, aliases=aliases)
 
     def has_any_id(self, ids: set[str]) -> bool:

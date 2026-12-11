@@ -20,16 +20,20 @@ def _add_unique_vulnerability(
     vuln: VulnerabilityResult,
 ) -> None:
     """
-    Add a vulnerability result, merging it with an existing alias match.
+    Add a vulnerability result, merging all existing alias matches.
     """
 
-    if seen_aliases.intersection(vuln.aliases | {vuln.id}):
-        idx, previous = next((i, p) for (i, p) in enumerate(unique_vulns) if p.alias_of(vuln))
-        unique_vulns[idx] = previous.merge_aliases(vuln)
-        return
+    vuln_ids = vuln.aliases | {vuln.id}
+    if seen_aliases.isdisjoint(vuln_ids):
+        unique_vulns.append(vuln)
+    else:
+        first, *others = [i for i, previous in enumerate(unique_vulns) if previous.alias_of(vuln)]
+        merged = unique_vulns[first].merge_aliases(vuln)
+        for idx in reversed(others):
+            merged = merged.merge_aliases(unique_vulns.pop(idx))
+        unique_vulns[first] = merged
 
-    seen_aliases.update(vuln.aliases | {vuln.id})
-    unique_vulns.append(vuln)
+    seen_aliases.update(vuln_ids)
 
 
 @dataclass(frozen=True)

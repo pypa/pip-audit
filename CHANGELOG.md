@@ -17,6 +17,9 @@ All versions prior to 0.0.9 are untracked.
 * Deduplicate vulnerability results that share the same PYSEC identifier.
   ([#1068](https://github.com/pypa/pip-audit/issues/1068))
 
+* Deduplicate vulnerability results linked through aliases, preserving all
+  advisory identifiers in the merged result.
+
 ## [2.10.1]
 
 ### Fixed
