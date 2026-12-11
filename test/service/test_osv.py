@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+from datetime import datetime
+
 import pretend  # type: ignore
 import pytest
 from packaging.version import Version
@@ -17,6 +20,181 @@ def get_mock_session(func):
             return self.create_response()
 
     return MockSession(func)
+
+
+def test_osv_pagination(monkeypatch, tmp_path):
+    dep = service.ResolvedDependency("Test_Pkg", Version("1.0.0"))
+    payloads = iter(
+        [
+            {
+                "vulns": [
+                    {
+                        "id": "CVE-2026-0001",
+                        "aliases": ["GHSA-first"],
+                        "summary": "first page",
+                        "published": "2026-01-01T00:00:00Z",
+                        "affected": [
+                            {
+                                "package": {"name": "test-pkg", "ecosystem": "PyPI"},
+                                "ranges": [{"type": "ECOSYSTEM", "events": [{"fixed": "1.0.1"}]}],
+                            }
+                        ],
+                    }
+                ],
+                "next_page_token": "second-page",
+            },
+            {"next_page_token": "third-page"},
+            {
+                "vulns": [
+                    {
+                        "id": "CVE-2026-0002",
+                        "summary": "last page",
+                        "affected": [
+                            {
+                                "package": {"name": "test-pkg", "ecosystem": "PyPI"},
+                                "ranges": [{"type": "ECOSYSTEM", "events": [{"fixed": "1.0.2"}]}],
+                            }
+                        ],
+                    }
+                ]
+            },
+            {},
+        ]
+    )
+
+    def post(**kwargs):
+        payload = next(payloads)
+        return pretend.stub(raise_for_status=lambda: None, json=lambda: payload)
+
+    session = pretend.stub(post=pretend.call_recorder(post))
+    caching_session = pretend.call_recorder(lambda *a, **kw: session)
+    monkeypatch.setattr(service.osv, "caching_session", caching_session)
+    url = "https://osv.example.test/v1/query"
+    osv = service.OsvService(cache_dir=tmp_path, timeout=17, osv_url=url)
+
+    queried_dep, results = osv.query(dep)
+    assert queried_dep is dep
+    assert results == [
+        service.VulnerabilityResult(
+            id="CVE-2026-0001",
+            description="first page",
+            aliases={"GHSA-first"},
+            fix_versions=[Version("1.0.1")],
+            published=datetime(2026, 1, 1),
+        ),
+        service.VulnerabilityResult(
+            id="CVE-2026-0002",
+            description="last page",
+            aliases=set(),
+            fix_versions=[Version("1.0.2")],
+        ),
+    ]
+    # Pagination state must not carry over to another dependency query.
+    assert osv.query(dep) == (dep, [])
+    assert caching_session.calls == [pretend.call(tmp_path, use_pip=False)]
+    query = {"package": {"name": "test-pkg", "ecosystem": "PyPI"}, "version": "1.0.0"}
+    assert session.post.calls == [
+        pretend.call(url=url, data=json.dumps(query), timeout=17),
+        pretend.call(url=url, data=json.dumps({**query, "page_token": "second-page"}), timeout=17),
+        pretend.call(url=url, data=json.dumps({**query, "page_token": "third-page"}), timeout=17),
+        pretend.call(url=url, data=json.dumps(query), timeout=17),
+    ]
+
+
+@pytest.mark.parametrize(
+    "first_page, last_page",
+    [
+        ({"next_page_token": "next"}, {}),
+        ({"vulns": [], "next_page_token": "next"}, {"vulns": []}),
+        ({"vulns": [], "next_page_token": "next"}, {"next_page_token": ""}),
+    ],
+)
+def test_osv_empty_pages(monkeypatch, first_page, last_page):
+    payloads = iter([first_page, last_page])
+
+    def post(**kwargs):
+        payload = next(payloads)
+        return pretend.stub(raise_for_status=lambda: None, json=lambda: payload)
+
+    post = pretend.call_recorder(post)
+    osv = service.OsvService()
+    monkeypatch.setattr(osv.session, "post", post)
+    dep = service.ResolvedDependency("foo", Version("1.0.0"))
+    assert osv.query(dep) == (dep, [])
+    assert len(post.calls) == 2
+
+
+@pytest.mark.parametrize("last_page", [{}, {"vulns": []}, {"next_page_token": ""}])
+def test_osv_empty_last_page_keeps_results(monkeypatch, last_page):
+    payloads = iter(
+        [
+            {
+                "vulns": [{"id": "fakeid", "affected": []}],
+                "next_page_token": "next",
+            },
+            last_page,
+        ]
+    )
+
+    def post(**kwargs):
+        payload = next(payloads)
+        return pretend.stub(raise_for_status=lambda: None, json=lambda: payload)
+
+    post = pretend.call_recorder(post)
+    osv = service.OsvService()
+    monkeypatch.setattr(osv.session, "post", post)
+    dep = service.ResolvedDependency("foo", Version("1.0.0"))
+    _, results = osv.query(dep)
+    assert [result.id for result in results] == ["fakeid"]
+    assert len(post.calls) == 2
+
+
+@pytest.mark.parametrize("error", [ConnectTimeout, HTTPError])
+def test_osv_later_page_error(monkeypatch, error):
+    payload = {
+        "vulns": [{"id": "fakeid", "affected": []}],
+        "next_page_token": "next",
+    }
+    first_response = pretend.stub(raise_for_status=lambda: None, json=lambda: payload)
+    error_response = pretend.stub(raise_for_status=pretend.raiser(HTTPError))
+    calls = []
+
+    def post(**kwargs):
+        calls.append(kwargs)
+        if len(calls) == 1:
+            return first_response
+        if error is ConnectTimeout:
+            raise ConnectTimeout
+        return error_response
+
+    osv = service.OsvService()
+    monkeypatch.setattr(osv.session, "post", post)
+    dep = service.ResolvedDependency("foo", Version("1.0.0"))
+    # A failed later page must not return a successful partial audit.
+    with pytest.raises(
+        service.ConnectionError if error is ConnectTimeout else service.ServiceError
+    ):
+        osv.query(dep)
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("tokens", [["next", "next"], ["first", "second", "first"]])
+def test_osv_repeated_page_token(monkeypatch, tokens):
+    payloads = iter(
+        {"vulns": [{"id": "fakeid", "affected": []}], "next_page_token": token} for token in tokens
+    )
+
+    def post(**kwargs):
+        payload = next(payloads)
+        return pretend.stub(raise_for_status=lambda: None, json=lambda: payload)
+
+    post = pretend.call_recorder(post)
+    osv = service.OsvService()
+    monkeypatch.setattr(osv.session, "post", post)
+    dep = service.ResolvedDependency("foo", Version("1.0.0"))
+    with pytest.raises(service.ServiceError, match="repeated pagination token"):
+        osv.query(dep)
+    assert len(post.calls) == len(tokens)
 
 
 @pytest.mark.online

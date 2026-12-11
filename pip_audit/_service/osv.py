@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, cast
 
@@ -52,6 +53,42 @@ class OsvService(VulnerabilityService):
         self.timeout = timeout
         self.osv_url = osv_url
 
+    def _query(self, spec: ResolvedDependency) -> Iterator[dict[str, Any]]:
+        """
+        Yield vulnerability records from every page of an OSV query.
+        """
+        query: dict[str, Any] = {
+            "package": {"name": spec.canonical_name, "ecosystem": "PyPI"},
+            "version": str(spec.version),
+        }
+        page_tokens: set[str] = set()
+        while True:
+            try:
+                response: requests.Response = self.session.post(
+                    url=self.osv_url,
+                    data=json.dumps(query),
+                    timeout=self.timeout,
+                )
+                response.raise_for_status()
+            except requests.ConnectTimeout:
+                raise ConnectionError("Could not connect to OSV's vulnerability feed")
+            except requests.HTTPError as http_error:
+                raise ServiceError from http_error
+
+            response_json = response.json()
+            if not response_json:
+                return
+
+            # OSV may return a continuation token without any vulnerabilities.
+            yield from response_json.get("vulns", [])
+            next_page_token = response_json.get("next_page_token")
+            if not next_page_token:
+                return
+            if next_page_token in page_tokens:
+                raise ServiceError("OSV returned a repeated pagination token")
+            page_tokens.add(next_page_token)
+            query["page_token"] = next_page_token
+
     def query(self, spec: Dependency) -> tuple[Dependency, list[VulnerabilityResult]]:
         """
         Queries OSV for the given `Dependency` specification.
@@ -62,33 +99,9 @@ class OsvService(VulnerabilityService):
             return spec, []
         spec = cast(ResolvedDependency, spec)
 
-        query = {
-            "package": {"name": spec.canonical_name, "ecosystem": "PyPI"},
-            "version": str(spec.version),
-        }
-        try:
-            response: requests.Response = self.session.post(
-                url=self.osv_url,
-                data=json.dumps(query),
-                timeout=self.timeout,
-            )
-            response.raise_for_status()
-        except requests.ConnectTimeout:
-            raise ConnectionError("Could not connect to OSV's vulnerability feed")
-        except requests.HTTPError as http_error:
-            raise ServiceError from http_error
-
-        # If the response is empty, that means that the package/version pair doesn't have any
-        # associated vulnerabilities
-        #
-        # In that case, return an empty list
         results: list[VulnerabilityResult] = []
-        response_json = response.json()
-        if not response_json:
-            return spec, results
-
         vuln: dict[str, Any]
-        for vuln in response_json["vulns"]:
+        for vuln in self._query(spec):
             # Sanity check: only the v1 schema is specified at the moment,
             # and the code below probably won't work with future incompatible
             # schemas without additional changes.
