@@ -246,6 +246,23 @@ def test_requirement_source_fix_roundtrip_non_canonical_name(req_file):
         assert f.read().strip() == "Flask==1.0"
 
 
+def test_requirement_source_fix_duplicate_requirements(req_file):
+    # Duplicate requirements for a package that is not being fixed should not
+    # block the fix: pip allows repeated requirements, e.g. from layered
+    # requirements files. See #564.
+    _check_fixes(
+        ["flask==0.5\nrequests==2.0\nrequests==2.1"],
+        ["flask==1.0\nrequests==2.0\nrequests==2.1"],
+        [req_file()],
+        [
+            ResolvedFixVersion(
+                dep=ResolvedDependency(name="flask", version=Version("0.5")),
+                version=Version("1.0"),
+            )
+        ],
+    )
+
+
 def test_requirement_source_fix_multiple_files(req_file):
     _check_fixes(
         ["flask==0.5", "requests==2.0\nflask==0.5"],
@@ -334,9 +351,8 @@ def test_requirement_source_fix_parse_failure(monkeypatch, req_file):
     logger = pretend.stub(warning=pretend.call_recorder(lambda s: None))
     monkeypatch.setattr(requirement, "logger", logger)
 
-    # If we encounter multiple of the same package in the requirements file, we will throw a parsing
-    # error
-    input_reqs = ["flask==0.5", "flask==0.5\nrequests==2.0\nflask==0.3"]
+    # If we encounter an invalid requirement line, we will throw a parsing error
+    input_reqs = ["flask==0.5", "flask==0.5\nrequests==2.0\nnot a requirement!!"]
     req_paths = [req_file(), req_file()]
 
     # Populate the requirements files
@@ -365,9 +381,8 @@ def test_requirement_source_fix_rollback_failure(monkeypatch, req_file):
     logger = pretend.stub(warning=pretend.call_recorder(lambda s: None))
     monkeypatch.setattr(requirement, "logger", logger)
 
-    # If we encounter multiple of the same package in the requirements file, we will throw a parsing
-    # error
-    input_reqs = ["flask==0.5", "flask==0.5\nrequests==2.0\nflask==0.3"]
+    # If we encounter an invalid requirement line, we will throw a parsing error
+    input_reqs = ["flask==0.5", "flask==0.5\nrequests==2.0\nnot a requirement!!"]
     req_paths = [req_file(), req_file()]
 
     # Populate the requirements files
@@ -397,7 +412,7 @@ def test_requirement_source_fix_rollback_failure(monkeypatch, req_file):
     # We couldn't move the original requirements files back so we should expect a partially applied
     # fix. The first requirements file contains the fix, while the second one doesn't since we were
     # in the process of writing it out and didn't flush.
-    expected_reqs = ["flask==1.0", "flask==0.5\nrequests==2.0\nflask==0.3"]
+    expected_reqs = ["flask==1.0", "flask==0.5\nrequests==2.0\nnot a requirement!!"]
     for expected_req, req_path in zip(expected_reqs, req_paths, strict=True):
         with open(req_path) as f:
             assert expected_req == f.read().strip()

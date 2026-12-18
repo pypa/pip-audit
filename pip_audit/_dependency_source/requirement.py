@@ -223,26 +223,11 @@ class RequirementSource(DependencySource):
         reqs = list(RequirementsFile.parse(filename=filename.as_posix()))
 
         # Check ahead of time for anything invalid in the requirements file since we don't want to
-        # encounter this while writing out the file. Check for duplicate requirements and lines that
-        # failed to parse.
-        req_specifiers: dict[str, SpecifierSet] = {}
-
+        # encounter this while writing out the file. Duplicate requirements are allowed here:
+        # pip accepts repeated requirements (for example from layered requirements files), and
+        # the rewrite below updates every matching line for the dependency being fixed.
         for req in reqs:
-            if (
-                isinstance(req, InstallRequirement)
-                and (req.marker is None or req.marker.evaluate())
-                and req.req is not None
-            ):
-                duplicate_req_specifier = req_specifiers.get(req.name)
-
-                if not duplicate_req_specifier:
-                    req_specifiers[req.name] = req.specifier
-
-                elif duplicate_req_specifier != req.specifier:
-                    raise RequirementFixError(
-                        f"package {req.name} has duplicate requirements: {str(req)}"
-                    )
-            elif isinstance(req, InvalidRequirementLine):
+            if isinstance(req, InvalidRequirementLine):
                 raise RequirementFixError(
                     f"requirement file {filename} has invalid requirement: {str(req)}"
                 )

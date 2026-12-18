@@ -10,6 +10,11 @@ All versions prior to 0.0.9 are untracked.
 
 ### Fixed
 
+* `--fix` no longer fails when a requirements file contains duplicate
+  requirements for a package, matching pip's handling of layered
+  requirements files
+  ([#564](https://github.com/pypa/pip-audit/issues/564))
+
 * Editable requirements skipped with `--skip-editable` no longer require a hash
   when auditing hashed requirements files
   ([#1024](https://github.com/pypa/pip-audit/issues/1024))
