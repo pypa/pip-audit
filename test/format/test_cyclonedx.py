@@ -38,6 +38,24 @@ def test_cyclonedx_skipped_dep(vuln_data_skipped_dep):
     assert json.loads(formatter.format(vuln_data_skipped_dep, [])) is not None
 
 
+@pytest.mark.parametrize(
+    "inner", [CycloneDxFormat.InnerFormat.Xml, CycloneDxFormat.InnerFormat.Json]
+)
+def test_cyclonedx_ignored_vulnerabilities(vuln_data, no_vuln_data, inner):
+    formatter = CycloneDxFormat(inner_format=inner)
+    dep, vulns = next(iter(vuln_data.items()))
+    output = formatter.format(no_vuln_data, [], {dep: vulns[:1]})
+    if inner == CycloneDxFormat.InnerFormat.Json:
+        data = json.loads(output)
+        ignored = next(v for v in data["vulnerabilities"] if v["id"] == vulns[0].id)
+        assert ignored["analysis"]["detail"] == "Ignored via --ignore-vuln"
+        assert ignored["affects"][0]["ref"] == next(
+            c["bom-ref"] for c in data["components"] if c["name"] == dep.name
+        )
+    else:
+        assert "Ignored via --ignore-vuln" in "".join(ET.fromstring(output).itertext())
+
+
 def test_cyclonedx_fix(monkeypatch, vuln_data, fix_data):
     import pip_audit._format.cyclonedx as cyclonedx
 

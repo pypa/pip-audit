@@ -545,6 +545,7 @@ def audit() -> None:  # pragma: no cover
         auditor = Auditor(service, options=AuditOptions(dry_run=args.dry_run and not args.fix))
 
         result: dict[Dependency, list[VulnerabilityResult]] = {}
+        ignored_result: dict[Dependency, list[VulnerabilityResult]] = {}
         pkg_count = 0
         vuln_count = 0
         skip_count = 0
@@ -564,8 +565,16 @@ def audit() -> None:  # pragma: no cover
                     logger.debug(f"Auditing {spec.name} ({spec.version})")
                     state.update_state(f"Auditing {spec.name} ({spec.version})")
                 if vulns_to_ignore:
-                    filtered_vulns = [v for v in vulns if not v.has_any_id(vulns_to_ignore)]
-                    vuln_ignore_count += len(vulns) - len(filtered_vulns)
+                    filtered_vulns = []
+                    ignored_vulns = []
+                    for vuln in vulns:
+                        if vuln.has_any_id(vulns_to_ignore):
+                            ignored_vulns.append(vuln)
+                        else:
+                            filtered_vulns.append(vuln)
+                    if ignored_vulns:
+                        ignored_result[spec] = ignored_vulns
+                    vuln_ignore_count += len(ignored_vulns)
                     vulns = filtered_vulns
                 result[spec] = vulns
                 if len(vulns) > 0:
@@ -633,7 +642,7 @@ def audit() -> None:  # pragma: no cover
             )
         print(summary_msg, file=sys.stderr)
         with _output_io(args.output) as io:
-            print(formatter.format(result, fixes), file=io)
+            print(formatter.format(result, fixes, ignored_result), file=io)
         if pkg_count != fixed_pkg_count:
             sys.exit(1)
     else:
@@ -647,6 +656,6 @@ def audit() -> None:  # pragma: no cover
         )
         # If our output format is a "manifest" format we always emit it,
         # even if nothing other than a dependency summary is present.
-        if skip_count > 0 or formatter.is_manifest:
+        if skip_count > 0 or formatter.is_manifest or ignored_result:
             with _output_io(args.output) as io:
-                print(formatter.format(result, fixes), file=io)
+                print(formatter.format(result, fixes, ignored_result), file=io)

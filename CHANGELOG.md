@@ -8,6 +8,11 @@ All versions prior to 0.0.9 are untracked.
 
 ## [Unreleased]
 
+### Added
+
+* Include findings suppressed by `--ignore-vuln` in audit reports.
+  ([#892](https://github.com/pypa/pip-audit/issues/892))
+
 ### Fixed
 
 * Editable requirements skipped with `--skip-editable` no longer require a hash

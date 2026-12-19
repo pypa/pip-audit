@@ -50,6 +50,7 @@ class MarkdownFormat(VulnerabilityFormat):
         self,
         result: dict[service.Dependency, list[service.VulnerabilityResult]],
         fixes: list[fix.FixVersion],
+        ignored: dict[service.Dependency, list[service.VulnerabilityResult]] | None = None,
     ) -> str:
         """
         Returns a Markdown formatted string representing a set of vulnerability results and applied
@@ -63,6 +64,12 @@ class MarkdownFormat(VulnerabilityFormat):
             if output:
                 output += "\n"
             output += skipped_deps_output
+        if ignored:
+            ignored_output = self._format_vuln_results(ignored, [])
+            if ignored_output:
+                if output:
+                    output += "\n\n"
+                output += "## Ignored vulnerabilities\n\n" + ignored_output
         return output
 
     def _format_vuln_results(

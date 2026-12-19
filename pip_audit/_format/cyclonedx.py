@@ -11,7 +11,7 @@ from typing import cast
 from cyclonedx import output
 from cyclonedx.model.bom import Bom
 from cyclonedx.model.component import Component
-from cyclonedx.model.vulnerability import BomTarget, Vulnerability
+from cyclonedx.model.vulnerability import BomTarget, Vulnerability, VulnerabilityAnalysis
 
 import pip_audit._fix as fix
 import pip_audit._service as service
@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 def _pip_audit_result_to_bom(
     result: dict[service.Dependency, list[service.VulnerabilityResult]],
+    ignored: dict[service.Dependency, list[service.VulnerabilityResult]] | None = None,
 ) -> Bom:
     vulnerabilities = []
     components = []
@@ -45,6 +46,16 @@ def _pip_audit_result_to_bom(
             )
             for vuln in vulns
         ]
+        if ignored:
+            vuln_list.extend(
+                Vulnerability(
+                    id=vuln.id,
+                    description=vuln.description,
+                    analysis=VulnerabilityAnalysis(detail="Ignored via --ignore-vuln"),
+                    affects=[BomTarget(ref=c.bom_ref)],  # type: ignore[arg-type]
+                )
+                for vuln in ignored.get(dep, [])
+            )
         vulnerabilities.extend(vuln_list)
         components.append(c)
 
@@ -86,6 +97,7 @@ class CycloneDxFormat(VulnerabilityFormat):
         self,
         result: dict[service.Dependency, list[service.VulnerabilityResult]],
         fixes: list[fix.FixVersion],
+        ignored: dict[service.Dependency, list[service.VulnerabilityResult]] | None = None,
     ) -> str:
         """
         Returns a CycloneDX formatted string for a given mapping of dependencies to vulnerability
@@ -96,7 +108,7 @@ class CycloneDxFormat(VulnerabilityFormat):
         if fixes:
             logger.warning("--fix output is unsupported by CycloneDX formats")
 
-        bom = _pip_audit_result_to_bom(result)
+        bom = _pip_audit_result_to_bom(result, ignored)
         formatter = output.make_outputter(
             bom=bom,
             output_format=self._inner_format.value,

@@ -72,6 +72,19 @@ def test_markdown_no_vuln_data(no_vuln_data):
     assert markdown_format.format(no_vuln_data, []) == expected_markdown
 
 
+def test_markdown_ignored_vulnerabilities(vuln_data, no_vuln_data):
+    formatter = format.MarkdownFormat(False, True)
+    dep, vulnerabilities = next(iter(vuln_data.items()))
+    ignored = {dep: vulnerabilities[:1]}
+    report = formatter.format(no_vuln_data, [], ignored)
+    assert report.startswith("## Ignored vulnerabilities\n\n")
+    assert _V(vulnerabilities[0].id) in report
+    assert _V(vulnerabilities[1].id) not in report
+    combined = formatter.format(vuln_data, [], ignored)
+    assert combined.count("## Ignored vulnerabilities") == 1
+    assert formatter.format(no_vuln_data, [], {dep: []}) == ""
+
+
 def test_markdown_no_vuln_data_skipped_dep(no_vuln_data_skipped_dep):
     markdown_format = format.MarkdownFormat(False, True)
     expected_markdown = """

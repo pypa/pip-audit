@@ -43,6 +43,7 @@ class JsonFormat(VulnerabilityFormat):
         self,
         result: dict[service.Dependency, list[service.VulnerabilityResult]],
         fixes: list[fix.FixVersion],
+        ignored: dict[service.Dependency, list[service.VulnerabilityResult]] | None = None,
     ) -> str:
         """
         Returns a JSON formatted string for a given mapping of dependencies to vulnerability
@@ -54,6 +55,10 @@ class JsonFormat(VulnerabilityFormat):
             "dependencies": [self._format_dep(dep, vulns) for dep, vulns in result.items()],
             "fixes": [self._format_fix(f) for f in fixes],
         }
+        if ignored:
+            output_json["ignored_vulnerabilities"] = [
+                self._format_dep(dep, vulns) for dep, vulns in ignored.items() if vulns
+            ]
         return json.dumps(output_json)
 
     def _format_dep(

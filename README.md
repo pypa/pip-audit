@@ -434,6 +434,11 @@ option to ignore specific vulnerability reports. `--ignore-vuln` supports
 aliases, so you can use a `GHSA-xxx` or `CVE-xxx` ID instead of a `PYSEC-xxx`
 ID if the report in question does not have a PYSEC ID.
 
+Ignored findings remain visible in reports and are excluded from the audit's
+failure status and automatic fixes. Markdown and column reports show them in a
+separate section, JSON reports list them under `ignored_vulnerabilities`, and
+CycloneDX reports identify them in the vulnerability analysis details.
+
 For example, here is how you might ignore GHSA-w596-4wvx-j9j6, which is a
 common source of noisy vulnerability reports and false positives for users of
 [`pytest`](https://github.com/pytest-dev/pytest):

@@ -43,8 +43,10 @@ class VulnerabilityFormat(ABC):
         self,
         result: dict[service.Dependency, list[service.VulnerabilityResult]],
         fixes: list[fix.FixVersion],
+        ignored: dict[service.Dependency, list[service.VulnerabilityResult]] | None = None,
     ) -> str:  # pragma: no cover
         """
         Convert a mapping of dependencies to vulnerabilities into a string.
+        Ignored vulnerabilities are supplied separately from actionable results.
         """
         raise NotImplementedError

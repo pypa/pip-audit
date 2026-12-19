@@ -77,6 +77,7 @@ class ColumnsFormat(VulnerabilityFormat):
         self,
         result: dict[service.Dependency, list[service.VulnerabilityResult]],
         fixes: list[fix.FixVersion],
+        ignored: dict[service.Dependency, list[service.VulnerabilityResult]] | None = None,
     ) -> str:
         """
         Returns a column formatted string for a given mapping of dependencies to vulnerability
@@ -141,6 +142,12 @@ class ColumnsFormat(VulnerabilityFormat):
                     columns_string += "\n"
                 columns_string += row
 
+        if ignored:
+            ignored_output = self.format(ignored, [])
+            if ignored_output:
+                if columns_string:
+                    columns_string += "\n\n"
+                columns_string += "Ignored vulnerabilities\n" + ignored_output
         return columns_string
 
     def _format_vuln(

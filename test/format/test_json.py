@@ -55,6 +55,14 @@ def test_json(vuln_data):
     assert json_format.format(vuln_data, []) == json.dumps(expected_json)
 
 
+def test_json_ignored_vulnerabilities(vuln_data, no_vuln_data):
+    formatter = format.JsonFormat(False, True)
+    dep, vulns = next(iter(vuln_data.items()))
+    output = json.loads(formatter.format(no_vuln_data, [], {dep: vulns[:1]}))
+    assert output["ignored_vulnerabilities"] == [formatter._format_dep(dep, vulns[:1])]
+    assert "ignored_vulnerabilities" not in json.loads(formatter.format(vuln_data, []))
+
+
 def test_json_no_desc(vuln_data):
     json_format = format.JsonFormat(False, True)
     expected_json = {

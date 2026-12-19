@@ -120,7 +120,9 @@ def test_plurals(capsys, monkeypatch, args, vuln_count, pkg_count, expected):
     ]
 
     if "--ignore-vuln" in args:
-        result[0][1].append(pretend.stub(id="bar", aliases=set(), has_any_id=lambda x: True))
+        result[0][1].append(
+            pretend.stub(id="bar", aliases=set(), fix_versions=[], has_any_id=lambda x: True)
+        )
 
     auditor = pretend.stub(audit=lambda a: result)
     monkeypatch.setattr(pip_audit._cli, "Auditor", lambda *a, **kw: auditor)
@@ -137,6 +139,44 @@ def test_plurals(capsys, monkeypatch, args, vuln_count, pkg_count, expected):
 
     captured = capsys.readouterr()
     assert expected in captured.err
+
+
+def test_markdown_reports_ignored_only(capsys, monkeypatch, spec):
+    from pip_audit._service.interface import VulnerabilityResult
+
+    vuln_data = {
+        spec("1.0"): [
+            VulnerabilityResult(
+                id=f"VULN-{i}", description="Example", aliases=set(), fix_versions=[]
+            )
+            for i in range(3)
+        ]
+    }
+    parser = pip_audit._cli._parser()
+    monkeypatch.setattr(
+        pip_audit._cli,
+        "_parse_args",
+        lambda *args: parser.parse_args(
+            [
+                "--format",
+                "markdown",
+                "--ignore-vuln",
+                "VULN-0",
+                "--ignore-vuln",
+                "VULN-1",
+                "--ignore-vuln",
+                "VULN-2",
+            ]
+        ),
+    )
+    monkeypatch.setattr(pip_audit._cli, "PipSource", lambda *a, **kw: pretend.stub())
+    auditor = pretend.stub(audit=lambda source: iter(vuln_data.items()))
+    monkeypatch.setattr(pip_audit._cli, "Auditor", lambda *a, **kw: auditor)
+    pip_audit._cli.audit()
+    output = capsys.readouterr()
+    assert "No known vulnerabilities found, 3 ignored" in output.err
+    assert "## Ignored vulnerabilities" in output.out
+    assert all(identifier in output.out for identifier in ("VULN-0", "VULN-1", "VULN-2"))
 
 
 @pytest.mark.parametrize(
@@ -157,7 +197,7 @@ def test_print_format(monkeypatch, vuln_count, pkg_count, skip_count, print_form
     monkeypatch.setattr(pip_audit._cli, "PipSource", lambda *a, **kw: dummysource)
 
     dummyformat = pretend.stub(
-        format=pretend.call_recorder(lambda _result, _fixes: None),
+        format=pretend.call_recorder(lambda _result, _fixes, _ignored: None),
         is_manifest=False,
     )
     monkeypatch.setattr(pip_audit._cli, "ColumnsFormat", lambda *a, **kw: dummyformat)

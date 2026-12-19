@@ -32,6 +32,15 @@ bar  0.1     VULN-2              CVE-0000-00002 The third vulnerability"""
     assert columns_format.format(vuln_data, []) == expected_columns
 
 
+def test_columns_ignored_vulnerabilities(vuln_data, no_vuln_data):
+    formatter = format.ColumnsFormat(False, False)
+    dep, vulns = next(iter(vuln_data.items()))
+    output = formatter.format(no_vuln_data, [], {dep: vulns[:1]})
+    assert output.startswith("Ignored vulnerabilities\n")
+    assert vulns[0].id in output
+    assert vulns[1].id not in output
+
+
 def test_columns_no_desc(vuln_data):
     columns_format = format.ColumnsFormat(False, True)
     expected_columns = """Name Version ID     Fix Versions Aliases
