@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Any, NewType
 
 from packaging.utils import canonicalize_name
-from packaging.version import Version
+from packaging.version import InvalidVersion, Version
 
 VulnerabilityID = NewType("VulnerabilityID", str)
 
@@ -178,6 +178,17 @@ class VulnerabilityService(ABC):
         """
         for spec in specs:
             yield self.query(spec)
+
+    @staticmethod
+    def _parse_fix_version(version: str) -> Version | None:
+        """
+        Parse a fix version from a vulnerability record, returning `None`
+        if it isn't a valid version.
+        """
+        try:
+            return Version(version)
+        except InvalidVersion:
+            return None
 
     @staticmethod
     def _parse_rfc3339(dt: str | None) -> datetime | None:

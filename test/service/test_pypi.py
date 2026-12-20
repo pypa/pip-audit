@@ -293,7 +293,17 @@ def test_pypi_no_vuln_key(monkeypatch, cache_dir):
     assert not results[dep]
 
 
-def test_pypi_invalid_version(monkeypatch, cache_dir):
+@pytest.mark.parametrize(
+    ["fixed_in", "fix_versions", "skipped"],
+    [
+        (["invalid_version", "1.4"], [Version("1.4")], ["invalid_version"]),
+        (["7.2.0-12.1", "8.3.0-11.1"], [], ["7.2.0-12.1", "8.3.0-11.1"]),
+    ],
+)
+def test_pypi_invalid_version(monkeypatch, cache_dir, fixed_in, fix_versions, skipped):
+    logger = pretend.stub(warning=pretend.call_recorder(lambda s: None))
+    monkeypatch.setattr(service.pypi, "logger", logger)
+
     def get_mock_response():
         class MockResponse:
             def raise_for_status(self):
@@ -306,7 +316,7 @@ def test_pypi_invalid_version(monkeypatch, cache_dir):
                             "aliases": ["foo", "bar"],
                             "id": "VULN-0",
                             "summary": "The first vulnerability",
-                            "fixed_in": ["invalid_version"],
+                            "fixed_in": fixed_in,
                         }
                     ]
                 }
@@ -319,8 +329,23 @@ def test_pypi_invalid_version(monkeypatch, cache_dir):
 
     pypi = service.PyPIService(cache_dir)
     dep = service.ResolvedDependency("foo", Version("1.0"))
-    with pytest.raises(service.ServiceError):
-        dict(pypi.query_all(iter([dep])))
+    results: dict[service.Dependency, list[service.VulnerabilityResult]] = dict(
+        pypi.query_all(iter([dep]))
+    )
+
+    # The vulnerability is still reported, with only the valid fix versions
+    assert results[dep] == [
+        service.VulnerabilityResult(
+            id="VULN-0",
+            description="The first vulnerability",
+            fix_versions=fix_versions,
+            aliases={"foo", "bar"},
+        )
+    ]
+    assert logger.warning.calls == [
+        pretend.call(f"PyPI vuln entry 'VULN-0' has malformed fix version '{v}', skipping it")
+        for v in skipped
+    ]
 
 
 def test_pypi_skipped_dep(cache_dir):

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import cast
 
 import requests
-from packaging.version import InvalidVersion, Version
+from packaging.version import Version
 
 from pip_audit._cache import caching_session
 from pip_audit._service.interface import (
@@ -102,11 +102,17 @@ class PyPIService(VulnerabilityService):
                 logger.debug(f"PyPI vuln entry '{id}' marked as withdrawn at {withdrawn_at}")
                 continue
 
-            # Put together the fix versions list
-            try:
-                fix_versions = [Version(fixed_in) for fixed_in in v["fixed_in"]]
-            except InvalidVersion as iv:
-                raise ServiceError(f"Received malformed version from PyPI: {v['fixed_in']}") from iv
+            # Put together the fix versions list. A malformed fix version only
+            # drops that version, not the whole vulnerability or the audit.
+            fix_versions: list[Version] = []
+            for fixed_in in v["fixed_in"]:
+                fix_version = self._parse_fix_version(fixed_in)
+                if fix_version is None:
+                    logger.warning(
+                        f"PyPI vuln entry '{id}' has malformed fix version '{fixed_in}', skipping it"
+                    )
+                    continue
+                fix_versions.append(fix_version)
 
             # The ranges aren't guaranteed to come in chronological order
             fix_versions.sort()

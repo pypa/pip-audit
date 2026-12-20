@@ -284,6 +284,64 @@ def test_osv_vuln_ranges_missing(monkeypatch):
     assert vulns[0].fix_versions == []
 
 
+@pytest.mark.parametrize(
+    ["events", "fix_versions", "skipped"],
+    [
+        (
+            [{"introduced": "0"}, {"fixed": "invalid_version"}, {"fixed": "1.0.1"}],
+            [Version("1.0.1")],
+            ["invalid_version"],
+        ),
+        (
+            [{"introduced": "0"}, {"fixed": "7.2.0-12.1"}, {"fixed": "8.3.0-11.1"}],
+            [],
+            ["7.2.0-12.1", "8.3.0-11.1"],
+        ),
+    ],
+)
+def test_osv_vuln_invalid_fix_version(monkeypatch, events, fix_versions, skipped):
+    logger = pretend.stub(warning=pretend.call_recorder(lambda s: None))
+    monkeypatch.setattr(service.osv, "logger", logger)
+
+    payload = {
+        "vulns": [
+            {
+                "id": "fakeid",
+                "summary": "fakesummary",
+                "affected": [
+                    {
+                        "package": {"name": "foo", "ecosystem": "PyPI"},
+                        "ranges": [{"type": "ECOSYSTEM", "events": events}],
+                    }
+                ],
+            }
+        ],
+    }
+
+    response = pretend.stub(raise_for_status=lambda: None, json=lambda: payload)
+    post = pretend.call_recorder(lambda *a, **kw: response)
+
+    osv = service.OsvService()
+    monkeypatch.setattr(osv.session, "post", post)
+
+    dep = service.ResolvedDependency("foo", Version("1.0.0"))
+    results = dict(osv.query_all(iter([dep])))
+
+    assert len(results) == 1
+    assert dep in results
+
+    # The vulnerability is still reported, with only the valid fix versions
+    vulns = results[dep]
+    assert len(vulns) == 1
+    assert vulns[0].id == "fakeid"
+    assert vulns[0].fix_versions == fix_versions
+
+    assert logger.warning.calls == [
+        pretend.call(f"OSV vuln entry 'fakeid' has malformed fix version '{v}', skipping it")
+        for v in skipped
+    ]
+
+
 def test_osv_vuln_withdrawn(monkeypatch):
     logger = pretend.stub(debug=pretend.call_recorder(lambda s: None))
     monkeypatch.setattr(service.osv, "logger", logger)

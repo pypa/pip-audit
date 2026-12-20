@@ -140,10 +140,17 @@ class OsvService(VulnerabilityService):
                                 for version in ranges["events"]
                                 if "fixed" in version
                             ]
-                            # Convert them to version objects
-                            fix_versions = [
-                                Version(version_str) for version_str in fix_version_strs
-                            ]
+                            # Convert them to version objects, skipping malformed ones
+                            fix_versions = []
+                            for version_str in fix_version_strs:
+                                fix_version = self._parse_fix_version(version_str)
+                                if fix_version is None:
+                                    logger.warning(
+                                        f"OSV vuln entry '{id}' has malformed fix version "
+                                        f"'{version_str}', skipping it"
+                                    )
+                                    continue
+                                fix_versions.append(fix_version)
                             break
 
             # The ranges aren't guaranteed to come in chronological order

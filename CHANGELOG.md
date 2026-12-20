@@ -17,6 +17,11 @@ All versions prior to 0.0.9 are untracked.
 * Deduplicate vulnerability results that share the same PYSEC identifier.
   ([#1068](https://github.com/pypa/pip-audit/issues/1068))
 
+* A malformed fix version in a vulnerability record from PyPI or OSV no longer
+  stops the whole audit; the version is skipped with a warning, and the
+  vulnerability is still reported
+  ([#1176](https://github.com/pypa/pip-audit/issues/1176))
+
 ## [2.10.1]
 
 ### Fixed
