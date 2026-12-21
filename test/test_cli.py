@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pretend  # type: ignore
@@ -213,6 +214,46 @@ def test_print_format(monkeypatch, vuln_count, pkg_count, skip_count, print_form
         pass
 
     assert bool(dummyformat.format.calls) == print_format
+
+
+def test_cyclonedx_outputs(tmp_path, monkeypatch):
+    """`--cyclonedx` writes SBOMs alongside the primary output, even without vulnerabilities."""
+    sbom_json = tmp_path / "sbom.json"
+    sbom_xml = tmp_path / "sbom.xml"
+
+    dummysource = pretend.stub(fix=lambda a: None)
+    monkeypatch.setattr(pip_audit._cli, "PipSource", lambda *a, **kw: dummysource)
+
+    parser = pip_audit._cli._parser()
+    monkeypatch.setattr(
+        pip_audit._cli,
+        "_parse_args",
+        lambda *a: parser.parse_args(["--cyclonedx", str(sbom_json), "--cyclonedx", str(sbom_xml)]),
+    )
+    auditor = pretend.stub(audit=lambda a: [])
+    monkeypatch.setattr(pip_audit._cli, "Auditor", lambda *a, **kw: auditor)
+
+    pip_audit._cli.audit()
+
+    json_data = json.loads(sbom_json.read_text())
+    assert json_data["bomFormat"] == "CycloneDX"
+    assert json_data["specVersion"] == "1.4"
+    assert "<bom" in sbom_xml.read_text()
+
+
+def test_cyclonedx_output_rejects_unknown_extension(tmp_path, monkeypatch):
+    """`--cyclonedx` rejects output files without a JSON or XML extension."""
+    parser = pip_audit._cli._parser()
+    monkeypatch.setattr(
+        pip_audit._cli,
+        "_parse_args",
+        lambda *a: parser.parse_args(["--cyclonedx", str(tmp_path / "sbom.txt")]),
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        pip_audit._cli.audit()
+
+    assert excinfo.value.code == 2
 
 
 def test_environment_variable(monkeypatch):

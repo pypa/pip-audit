@@ -134,7 +134,7 @@ python -m pip_audit --help
 ```
 
 <!-- @begin-pip-audit-help@ -->
-```
+`
 usage: pip-audit [-h] [-V] [-l] [-r REQUIREMENT] [--locked] [-f FORMAT]
                  [-s SERVICE] [--osv-url OSV_URL] [-d] [-S]
                  [--desc [{on,off,auto}]] [--aliases [{on,off,auto}]]
@@ -142,7 +142,8 @@ usage: pip-audit [-h] [-V] [-l] [-r REQUIREMENT] [--locked] [-f FORMAT]
                  [--timeout TIMEOUT] [--path PATH] [-v] [--fix]
                  [--require-hashes] [--index-url INDEX_URL]
                  [--extra-index-url URL] [--skip-editable] [--no-deps]
-                 [-o FILE] [--ignore-vuln ID] [--disable-pip]
+                 [-o FILE] [--cyclonedx FILE] [--ignore-vuln ID]
+                 [--disable-pip]
                  [project_path]
 
 audit the Python environment for dependencies with known vulnerabilities
@@ -156,17 +157,16 @@ options:
   -V, --version         show program's version number and exit
   -l, --local           show only results for dependencies in the local
                         environment (default: False)
-  -r REQUIREMENT, --requirement REQUIREMENT
+  -r, --requirement REQUIREMENT
                         audit the given requirements file; this option can be
                         used multiple times (default: None)
   --locked              audit lock files from the local Python project. This
                         flag only applies to auditing from project paths
                         (default: False)
-  -f FORMAT, --format FORMAT
-                        the format to emit audit results in (choices: columns,
+  -f, --format FORMAT   the format to emit audit results in (choices: columns,
                         json, cyclonedx-json, cyclonedx-xml, markdown)
                         (default: columns)
-  -s SERVICE, --vulnerability-service SERVICE
+  -s, --vulnerability-service SERVICE
                         the vulnerability service to audit dependencies
                         against (choices: osv, pypi, esms) (default: pypi)
   --osv-url OSV_URL     URL to use for the OSV API instead of the default
@@ -218,15 +218,17 @@ options:
   --no-deps             don't perform any dependency resolution; requires all
                         requirements are pinned to an exact version (default:
                         False)
-  -o FILE, --output FILE
-                        output results to the given file (default: stdout)
+  -o, --output FILE     output results to the given file (default: stdout)
+  --cyclonedx FILE      also write a CycloneDX SBOM to the given file; the
+                        file extension must be .json or .xml; this option can
+                        be used multiple times (default: [])
   --ignore-vuln ID      ignore a specific vulnerability by its vulnerability
                         ID; this option can be used multiple times (default:
                         [])
   --disable-pip         don't use `pip` for dependency resolution; this can
                         only be used with hashed requirements files or if the
                         `--no-deps` flag has been provided (default: False)
-```
+`
 <!-- @end-pip-audit-help@ -->
 
 ### Environment variables

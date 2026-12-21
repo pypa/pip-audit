@@ -8,6 +8,13 @@ All versions prior to 0.0.9 are untracked.
 
 ## [Unreleased]
 
+### Added
+
+* Added `--cyclonedx FILE` to write a CycloneDX SBOM alongside the primary
+  output format. The file extension selects JSON (`.json`) or XML (`.xml`),
+  and the option may be repeated
+  ([#753](https://github.com/pypa/pip-audit/issues/753)).
+
 ### Fixed
 
 * Editable requirements skipped with `--skip-editable` no longer require a hash

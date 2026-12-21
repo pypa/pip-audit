@@ -24,7 +24,12 @@ from pip_audit._dependency_source import (
     RequirementSource,
 )
 from pip_audit._dependency_source.pylock import PyLockSource
-from pip_audit._fix import ResolvedFixVersion, SkippedFixVersion, resolve_fix_versions
+from pip_audit._fix import (
+    FixVersion,
+    ResolvedFixVersion,
+    SkippedFixVersion,
+    resolve_fix_versions,
+)
 from pip_audit._format import (
     ColumnsFormat,
     CycloneDxFormat,
@@ -65,6 +70,41 @@ def _output_io(name: Path) -> Iterator[IO[str]]:  # pragma: no cover
     else:
         with name.open("w") as io:
             yield io
+
+
+def _cyclonedx_formats(
+    parser: argparse.ArgumentParser, paths: list[Path]
+) -> list[tuple[Path, CycloneDxFormat]]:
+    """
+    Resolve `--cyclonedx` output paths to their CycloneDX serialization formats.
+
+    The file extension selects JSON (`.json`) or XML (`.xml`). Reject anything
+    else up front, before any dependency collection or auditing work happens.
+    """
+    formats: list[tuple[Path, CycloneDxFormat]] = []
+    for path in paths:
+        suffix = path.suffix.lower()
+        if suffix == ".json":
+            inner_format = CycloneDxFormat.InnerFormat.Json
+        elif suffix == ".xml":
+            inner_format = CycloneDxFormat.InnerFormat.Xml
+        else:
+            parser.error(f"--cyclonedx output file '{path}' must have a .json or .xml extension")
+        formats.append((path, CycloneDxFormat(inner_format=inner_format)))
+    return formats
+
+
+def _write_cyclonedx_outputs(
+    outputs: list[tuple[Path, CycloneDxFormat]],
+    result: dict[Dependency, list[VulnerabilityResult]],
+    fixes: list[FixVersion],
+) -> None:
+    """
+    Emit each requested CycloneDX SBOM alongside the primary audit output.
+    """
+    for path, formatter in outputs:
+        with _output_io(path) as io:
+            print(formatter.format(result, fixes), file=io)
 
 
 @enum.unique
@@ -373,6 +413,18 @@ def _parser() -> argparse.ArgumentParser:  # pragma: no cover
         default=os.environ.get("PIP_AUDIT_OUTPUT", "stdout"),
     )
     parser.add_argument(
+        "--cyclonedx",
+        type=Path,
+        metavar="FILE",
+        action="append",
+        dest="cyclonedx",
+        default=[],
+        help=(
+            "also write a CycloneDX SBOM to the given file; the file extension must be .json "
+            "or .xml; this option can be used multiple times"
+        ),
+    )
+    parser.add_argument(
         "--ignore-vuln",
         type=str,
         metavar="ID",
@@ -458,6 +510,7 @@ def audit() -> None:  # pragma: no cover
     output_desc = args.desc.to_bool(args.format)
     output_aliases = args.aliases.to_bool(args.format)
     formatter = args.format.to_format(output_desc, output_aliases)
+    cyclonedx_outputs = _cyclonedx_formats(parser, args.cyclonedx)
 
     # Check for flags that are only valid with project paths
     if args.project_path is None:
@@ -634,6 +687,7 @@ def audit() -> None:  # pragma: no cover
         print(summary_msg, file=sys.stderr)
         with _output_io(args.output) as io:
             print(formatter.format(result, fixes), file=io)
+        _write_cyclonedx_outputs(cyclonedx_outputs, result, fixes)
         if pkg_count != fixed_pkg_count:
             sys.exit(1)
     else:
@@ -650,3 +704,4 @@ def audit() -> None:  # pragma: no cover
         if skip_count > 0 or formatter.is_manifest:
             with _output_io(args.output) as io:
                 print(formatter.format(result, fixes), file=io)
+        _write_cyclonedx_outputs(cyclonedx_outputs, result, fixes)
