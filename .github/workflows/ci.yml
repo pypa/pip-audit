@@ -43,6 +43,31 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
 
+  test-offline:
+    # Runs every test not marked `online` with networking disabled, so a test
+    # that silently needs the network fails here instead of passing by accident.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+          cache: "pip"
+          cache-dependency-path: pyproject.toml
+
+      - name: install
+        run: make dev PIP_AUDIT_EXTRA=test
+
+      - name: test without networking
+        run: |
+          sudo unshare --net -- \
+            sudo -u "${USER}" -H \
+            env PIP_RETRIES=0 PIP_DISABLE_PIP_VERSION_CHECK=1 \
+            ./env/bin/python -Im pytest --skip-online
+
   test-windows:
     runs-on: windows-latest
     steps:
@@ -111,7 +136,7 @@ jobs:
   all-tests-pass:
     if: always()
 
-    needs: [coverage]
+    needs: [coverage, test-offline]
 
     runs-on: ubuntu-latest
 
