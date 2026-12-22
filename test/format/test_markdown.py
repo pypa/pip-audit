@@ -101,3 +101,15 @@ Name | Version | ID | Fix Versions | Applied Fix | Aliases
 {_P("foo")} | 1.0 | {_V("VULN-1")} | 1.0 | Successfully upgraded foo (1.0 => 1.8) | {_V("CVE-0000-00001")}
 {_P("bar")} | 0.1 | {_V("VULN-2")} |  | Failed to fix bar (0.1): skip-reason | {_V("CVE-0000-00002")}"""
     assert markdown_format.format(vuln_data, skipped_fix_data) == expected_markdown
+
+
+def test_markdown_partial_fix_preserves_columns(vuln_data, fix_data):
+    markdown_format = format.MarkdownFormat(False, True)
+    partial_fixes = [f for f in fix_data if f.dep.name == "foo"]
+    expected_markdown = f"""
+Name | Version | ID | Fix Versions | Applied Fix | Aliases
+--- | --- | --- | --- | --- | ---
+{_P("foo")} | 1.0 | {_V("VULN-0")} | 1.1,1.4 | Successfully upgraded foo (1.0 => 1.8) | {_V("CVE-0000-00000")}
+{_P("foo")} | 1.0 | {_V("VULN-1")} | 1.0 | Successfully upgraded foo (1.0 => 1.8) | {_V("CVE-0000-00001")}
+{_P("bar")} | 0.1 | {_V("VULN-2")} |  |  | {_V("CVE-0000-00002")}"""
+    assert markdown_format.format(vuln_data, partial_fixes) == expected_markdown

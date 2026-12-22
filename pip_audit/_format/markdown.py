@@ -82,11 +82,13 @@ class MarkdownFormat(VulnerabilityFormat):
             header += " | Description"
             border += " | ---"
 
+        has_fixes = bool(fixes)
         vuln_rows = [
             self._format_vuln(
                 cast(service.ResolvedDependency, dep),
                 vuln,
                 next((f for f in fixes if f.dep == dep), None),
+                has_fixes=has_fixes,
             )
             for dep, vulns in result.items()
             if not dep.is_skipped()
@@ -108,6 +110,7 @@ class MarkdownFormat(VulnerabilityFormat):
         dep: service.ResolvedDependency,
         vuln: service.VulnerabilityResult,
         applied_fix: fix.FixVersion | None,
+        has_fixes: bool = False,
     ) -> str:
         name_link = _md_link(dep.canonical_name, pypi_url(dep.canonical_name))
         id_link = _md_link(vuln.id, vuln_id_url(vuln.id))
@@ -115,8 +118,9 @@ class MarkdownFormat(VulnerabilityFormat):
             f"{name_link} | {dep.version} | {id_link} | "
             f"{self._format_fix_versions(vuln.fix_versions)}"
         )
-        if applied_fix is not None:
-            vuln_text += f" | {self._format_applied_fix(applied_fix)}"
+        if has_fixes:
+            fix_text = self._format_applied_fix(applied_fix) if applied_fix is not None else ""
+            vuln_text += f" | {fix_text}"
         if self.output_aliases:
             linked_aliases = ", ".join(_md_link(a, vuln_id_url(a)) for a in vuln.aliases)
             vuln_text += f" | {linked_aliases}"
