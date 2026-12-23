@@ -8,6 +8,11 @@ All versions prior to 0.0.9 are untracked.
 
 ## [Unreleased]
 
+### Added
+
+* Add SARIF 2.1.0 output with `--format sarif`
+  ([#206](https://github.com/pypa/pip-audit/issues/206))
+
 ### Fixed
 
 * Editable requirements skipped with `--skip-editable` no longer require a hash

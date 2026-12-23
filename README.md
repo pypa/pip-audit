@@ -50,7 +50,7 @@ with support from Google, and is currently maintained under the
   [SBOMs](https://en.wikipedia.org/wiki/Software_bill_of_materials) in
   [CycloneDX](https://cyclonedx.org/) XML or JSON
 * Support for automatically fixing vulnerable dependencies (`--fix`)
-* Human and machine-readable output formats (columnar, Markdown, JSON)
+* Human and machine-readable output formats (columnar, Markdown, JSON, SARIF)
 * Seamlessly reuses your existing local `pip` caches
 
 ## Installation
@@ -164,7 +164,7 @@ options:
                         (default: False)
   -f FORMAT, --format FORMAT
                         the format to emit audit results in (choices: columns,
-                        json, cyclonedx-json, cyclonedx-xml, markdown)
+                        json, cyclonedx-json, cyclonedx-xml, markdown, sarif)
                         (default: columns)
   -s SERVICE, --vulnerability-service SERVICE
                         the vulnerability service to audit dependencies
@@ -179,12 +179,12 @@ options:
                         on any dependency (default: False)
   --desc [{on,off,auto}]
                         include a description for each vulnerability; `auto`
-                        defaults to `on` for the `json` format. This flag has
+                        defaults to `on` for `json` and `sarif`. This flag has
                         no effect on the `cyclonedx-json` or `cyclonedx-xml`
                         formats. (default: auto)
   --aliases [{on,off,auto}]
                         includes alias IDs for each vulnerability; `auto`
-                        defaults to `on` for the `json` format. This flag has
+                        defaults to `on` for `json` and `sarif`. This flag has
                         no effect on the `cyclonedx-json` or `cyclonedx-xml`
                         formats. (default: auto)
   --cache-dir CACHE_DIR
@@ -339,6 +339,17 @@ Name  Version ID             Fix Versions Description
 Flask 0.5     PYSEC-2019-179 1.0          The Pallets Project Flask before 1.0 is affected by: unexpected memory usage. The impact is: denial of service. The attack vector is: crafted encoded JSON data. The fixed version is: 1. NOTE: this may overlap CVE-2018-1000656.
 Flask 0.5     PYSEC-2018-66  0.12.3       The Pallets Project flask version Before 0.12.3 contains a CWE-20: Improper Input Validation vulnerability in flask that can result in Large amount of memory usage possibly leading to denial of service. This attack appear to be exploitable via Attacker provides JSON data in incorrect encoding. This vulnerability appears to have been fixed in 0.12.3. NOTE: this may overlap CVE-2019-1010083.
 ```
+
+Save a SARIF 2.1.0 report, including when there are no findings:
+
+```console
+$ pip-audit -f sarif -o audit.sarif
+```
+
+Each finding identifies a package using a logical location. The audit data
+does not provide file paths or line numbers, so viewers requiring physical
+locations may omit findings. Skipped dependencies appear as invocation
+warnings. Use `--desc off` or `--aliases off` to omit the corresponding fields.
 
 Audit dependencies in JSON format:
 
