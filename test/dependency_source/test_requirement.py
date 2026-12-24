@@ -260,6 +260,51 @@ def test_requirement_source_fix_multiple_files(req_file):
     )
 
 
+def test_requirement_source_fix_multiple_files_only_one_contains_dep(req_file):
+    _check_fixes(
+        ["httpx==0.13.3", "astpretty==3.0.0"],
+        ["httpx==0.23.0", "astpretty==3.0.0"],
+        [req_file(), req_file()],
+        [
+            ResolvedFixVersion(
+                dep=ResolvedDependency(name="httpx", version=Version("0.13.3")),
+                version=Version("0.23.0"),
+            )
+        ],
+    )
+
+
+def test_requirement_source_fix_multiple_files_only_one_contains_dep_reversed(req_file):
+    _check_fixes(
+        ["astpretty==3.0.0", "httpx==0.13.3"],
+        ["astpretty==3.0.0", "httpx==0.23.0"],
+        [req_file(), req_file()],
+        [
+            ResolvedFixVersion(
+                dep=ResolvedDependency(name="httpx", version=Version("0.13.3")),
+                version=Version("0.23.0"),
+            )
+        ],
+    )
+
+
+def test_requirement_source_fix_multiple_files_missing_dep_added(req_file):
+    _check_fixes(
+        ["flask==2.0.1", "requests==2.31.0"],
+        [
+            "flask==2.0.1\n    # pip-audit: subdependency explicitly fixed\njinja2==4.0.0",
+            "requests==2.31.0\n    # pip-audit: subdependency explicitly fixed\njinja2==4.0.0",
+        ],
+        [req_file(), req_file()],
+        [
+            ResolvedFixVersion(
+                dep=ResolvedDependency(name="jinja2", version=Version("3.0.0")),
+                version=Version("4.0.0"),
+            )
+        ],
+    )
+
+
 def test_requirement_source_fix_specifier_match(req_file):
     _check_fixes(
         ["flask<1.0", "requests==2.0\nflask<=0.6"],
