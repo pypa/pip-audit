@@ -378,9 +378,9 @@ def _parser() -> argparse.ArgumentParser:  # pragma: no cover
         metavar="ID",
         action="append",
         dest="ignore_vulns",
-        default=[],
+        default=os.environ.get("PIP_AUDIT_IGNORE_VULN", "").split(),
         help=(
-            "ignore a specific vulnerability by its vulnerability ID; "
+            "ignore a specific vulnerability by its vulnerability ID (also settable via the PIP_AUDIT_"
             "this option can be used multiple times"
         ),
     )
