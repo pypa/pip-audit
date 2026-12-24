@@ -221,6 +221,7 @@ def test_environment_variable(monkeypatch):
     monkeypatch.setenv("PIP_AUDIT_FORMAT", "markdown")
     monkeypatch.setenv("PIP_AUDIT_OUTPUT", "/tmp/fake")
     monkeypatch.setenv("PIP_AUDIT_PROGRESS_SPINNER", "off")
+    monkeypatch.setenv("PIP_AUDIT_IGNORE_VULN", "PYSEC-2021-1 GHSA-xxxx")
     monkeypatch.setenv("PIP_AUDIT_VULNERABILITY_SERVICE", "osv")
 
     parser = pip_audit._cli._parser()
@@ -231,4 +232,5 @@ def test_environment_variable(monkeypatch):
     assert args.format == OutputFormatChoice.Markdown
     assert args.output == Path("/tmp/fake")
     assert not args.progress_spinner
+    assert args.ignore_vulns == ["PYSEC-2021-1", "GHSA-xxxx"]
     assert args.vulnerability_service == VulnerabilityServiceChoice.Osv
