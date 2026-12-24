@@ -200,13 +200,21 @@ class RequirementSource(DependencySource):
                     shutil.copyfileobj(f, tmp_file)
 
             try:
-                # Now fix the files inplace
+                # Now fix the files inplace, tracking whether the dependency is explicitly listed
+                # in any of the files so we don't add it to unrelated files.
+                found = False
                 for filename in self._filenames:
                     self.state.update_state(
                         f"Fixing dependency {fix_version.dep.name} ({fix_version.dep.version} => "
                         f"{fix_version.version})"
                     )
-                    self._fix_file(filename, fix_version)
+                    found = self._fix_file(filename, fix_version) or found
+
+                # If the dependency isn't explicitly listed in any requirements file, it's a
+                # subdependency; pin the fixed version explicitly in each file.
+                if not found:
+                    for filename in self._filenames:
+                        self._append_fixed_subdep(filename, fix_version)
             except Exception as e:
                 logger.warning(
                     f"encountered an exception while applying fixes, recovering original files: {e}"
@@ -214,7 +222,7 @@ class RequirementSource(DependencySource):
                 self._recover_files(tmp_files)
                 raise e
 
-    def _fix_file(self, filename: Path, fix_version: ResolvedFixVersion) -> None:
+    def _fix_file(self, filename: Path, fix_version: ResolvedFixVersion) -> bool:
         # Reparse the requirements file. We want to rewrite each line to the new requirements file
         # and only modify the lines that we're fixing.
         #
@@ -262,24 +270,21 @@ class RequirementSource(DependencySource):
                         req.req.specifier = SpecifierSet(f"=={fix_version.version}")
                 print(req.dumps(), file=f)
 
-            # The vulnerable dependency may not be explicitly listed in the requirements file if it
-            # is a subdependency of a requirement. In this case, we should explicitly add the fixed
-            # dependency into the requirements file.
-            #
-            # To know whether this is the case, we'll need to resolve dependencies if we haven't
-            # already in order to figure out whether this subdependency belongs to this file or
-            # another.
-            if not found:
-                logger.warning(
-                    "added fixed subdependency explicitly to requirements file "
-                    f"{filename}: {fix_version.dep.canonical_name}"
-                )
-                print(
-                    "    # pip-audit: subdependency explicitly fixed",
-                    file=f,
-                )
-                print(f"{fix_version.dep.canonical_name}=={fix_version.version}", file=f)
+      return found
 
+    def _append_fixed_subdep(self, filename: Path, fix_version: ResolvedFixVersion) -> None:
+        logger.warning(
+            "added fixed subdependency explicitly to requirements file "
+            f"{filename}: {fix_version.dep.canonical_name}"
+        )
+        with filename.open("a") as f:
+            print(
+                "    # pip-audit: subdependency explicitly fixed",
+                file=f,
+            )
+            print(f"{fix_version.dep.canonical_name}=={fix_version.version}", file=f)
+            
+            
     def _recover_files(self, tmp_files: list[IO[str]]) -> None:
         for filename, tmp_file in zip(self._filenames, tmp_files, strict=True):
             try:
