@@ -270,7 +270,7 @@ class RequirementSource(DependencySource):
                         req.req.specifier = SpecifierSet(f"=={fix_version.version}")
                 print(req.dumps(), file=f)
 
-      return found
+        return found
 
     def _append_fixed_subdep(self, filename: Path, fix_version: ResolvedFixVersion) -> None:
         logger.warning(
@@ -283,8 +283,7 @@ class RequirementSource(DependencySource):
                 file=f,
             )
             print(f"{fix_version.dep.canonical_name}=={fix_version.version}", file=f)
-            
-            
+
     def _recover_files(self, tmp_files: list[IO[str]]) -> None:
         for filename, tmp_file in zip(self._filenames, tmp_files, strict=True):
             try:
