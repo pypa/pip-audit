@@ -140,6 +140,68 @@ def test_plurals(capsys, monkeypatch, args, vuln_count, pkg_count, expected):
 
 
 @pytest.mark.parametrize(
+    "ignore_ids, vulns, expected_warnings",
+    [
+        # An ID that matches nothing (e.g. a typo, or a vulnerability that
+        # has since been fixed) warns.
+        (["PYSEC-0000-1"], [], ["PYSEC-0000-1"]),
+        # An ID that matches a vulnerability's primary ID does not warn.
+        (["PYSEC-0000-1"], [("PYSEC-0000-1", set())], []),
+        # An ID that matches one of a vulnerability's aliases does not warn.
+        (["CVE-0000-1"], [("PYSEC-0000-1", {"CVE-0000-1"})], []),
+        # Only the unmatched IDs warn when some match and others do not.
+        (
+            ["PYSEC-0000-1", "PYSEC-0000-2"],
+            [("PYSEC-0000-1", set())],
+            ["PYSEC-0000-2"],
+        ),
+    ],
+)
+def test_unused_ignore_vuln_warns(monkeypatch, caplog, ignore_ids, vulns, expected_warnings):
+    dummysource = pretend.stub(fix=lambda a: None)
+    monkeypatch.setattr(pip_audit._cli, "PipSource", lambda *a, **kw: dummysource)
+
+    parser = pip_audit._cli._parser()
+    args = ["--progress-spinner", "off"] + [
+        arg for ignore_id in ignore_ids for arg in ("--ignore-vuln", ignore_id)
+    ]
+    monkeypatch.setattr(pip_audit._cli, "_parse_args", lambda *a: parser.parse_args(args))
+
+    def make_vuln(vuln_id, aliases):
+        return pretend.stub(
+            fix_versions=[2],
+            id=vuln_id,
+            aliases=aliases,
+            has_any_id=lambda ids: bool(ids & ({vuln_id} | aliases)),
+        )
+
+    result = [
+        (
+            pretend.stub(
+                is_skipped=lambda: False,
+                name="something",
+                canonical_name="something",
+                version=1,
+            ),
+            [make_vuln(vuln_id, aliases) for vuln_id, aliases in vulns],
+        )
+    ]
+    auditor = pretend.stub(audit=lambda a: result)
+    monkeypatch.setattr(pip_audit._cli, "Auditor", lambda *a, **kw: auditor)
+
+    with caplog.at_level("WARNING", logger="pip_audit._cli"):
+        # Every vulnerability is ignored (or there are none), so the audit
+        # succeeds without raising SystemExit.
+        pip_audit._cli.audit()
+
+    warnings = [record.getMessage() for record in caplog.records]
+    assert warnings == [
+        f"--ignore-vuln {ignore_id} matched no vulnerability and may no longer be needed"
+        for ignore_id in expected_warnings
+    ]
+
+
+@pytest.mark.parametrize(
     "vuln_count, pkg_count, skip_count, print_format",
     [
         (1, 1, 0, True),

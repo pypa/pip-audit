@@ -8,6 +8,12 @@ All versions prior to 0.0.9 are untracked.
 
 ## [Unreleased]
 
+### Added
+
+* `pip-audit` now warns when an `--ignore-vuln` ID matches no vulnerability
+  in the audit, since the ID may be mistyped or no longer needed
+  ([#1186](https://github.com/pypa/pip-audit/issues/1186))
+
 ### Fixed
 
 * Editable requirements skipped with `--skip-editable` no longer require a hash
