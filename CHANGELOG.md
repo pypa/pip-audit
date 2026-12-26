@@ -8,6 +8,11 @@ All versions prior to 0.0.9 are untracked.
 
 ## [Unreleased]
 
+### Removed
+
+* The Ecosyste.ms (`esms`) vulnerability service backend has been removed.
+  ([#1183](https://github.com/pypa/pip-audit/issues/1183))
+
 ### Fixed
 
 * Editable requirements skipped with `--skip-editable` no longer require a hash

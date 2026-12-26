@@ -4,6 +4,7 @@ import pretend  # type: ignore
 import pytest
 
 import pip_audit._cli
+from pip_audit import _service
 from pip_audit._cli import (
     OutputFormatChoice,
     ProgressSpinnerChoice,
@@ -30,6 +31,12 @@ class TestVulnerabilityServiceChoice:
     def test_str(self):
         for choice in VulnerabilityServiceChoice:
             assert str(choice) == choice.value
+
+    def test_esms_removed(self):
+        assert not hasattr(VulnerabilityServiceChoice, "Esms")
+        assert not hasattr(_service, "EcosystemsService")
+        with pytest.raises(SystemExit):
+            pip_audit._cli._parser().parse_args(["--vulnerability-service", "esms"])
 
 
 class TestVulnerabilityDescriptionChoice:
