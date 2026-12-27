@@ -200,13 +200,21 @@ class RequirementSource(DependencySource):
                     shutil.copyfileobj(f, tmp_file)
 
             try:
+                explicitly_present = any(
+                    isinstance(req, InstallRequirement)
+                    and req.req is not None
+                    and canonicalize_name(req.name) == fix_version.dep.canonical_name
+                    for filename in self._filenames
+                    for req in RequirementsFile.parse(filename=filename.as_posix())
+                )
+
                 # Now fix the files inplace
                 for filename in self._filenames:
                     self.state.update_state(
                         f"Fixing dependency {fix_version.dep.name} ({fix_version.dep.version} => "
                         f"{fix_version.version})"
                     )
-                    self._fix_file(filename, fix_version)
+                    self._fix_file(filename, fix_version, add_if_missing=not explicitly_present)
             except Exception as e:
                 logger.warning(
                     f"encountered an exception while applying fixes, recovering original files: {e}"
@@ -214,7 +222,9 @@ class RequirementSource(DependencySource):
                 self._recover_files(tmp_files)
                 raise e
 
-    def _fix_file(self, filename: Path, fix_version: ResolvedFixVersion) -> None:
+    def _fix_file(
+        self, filename: Path, fix_version: ResolvedFixVersion, *, add_if_missing: bool = True
+    ) -> None:
         # Reparse the requirements file. We want to rewrite each line to the new requirements file
         # and only modify the lines that we're fixing.
         #
@@ -269,7 +279,7 @@ class RequirementSource(DependencySource):
             # To know whether this is the case, we'll need to resolve dependencies if we haven't
             # already in order to figure out whether this subdependency belongs to this file or
             # another.
-            if not found:
+            if not found and add_if_missing:
                 logger.warning(
                     "added fixed subdependency explicitly to requirements file "
                     f"{filename}: {fix_version.dep.canonical_name}"

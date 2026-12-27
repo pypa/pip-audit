@@ -260,6 +260,66 @@ def test_requirement_source_fix_multiple_files(req_file):
     )
 
 
+@pytest.mark.parametrize(
+    ("input_reqs", "expected_reqs", "dep_name", "dep_version", "fix_version"),
+    [
+        (
+            ["httpx==0.13.3", "astpretty==3.0.0"],
+            ["httpx==0.23.0", "astpretty==3.0.0"],
+            "httpx",
+            "0.13.3",
+            "0.23.0",
+        ),
+        (
+            ["astpretty==3.0.0", "httpx==0.13.3"],
+            ["astpretty==3.0.0", "httpx==0.23.0"],
+            "httpx",
+            "0.13.3",
+            "0.23.0",
+        ),
+        (
+            ["httpx==0.13.3", "astpretty==3.0.0", "HTTPX==0.13.3"],
+            ["httpx==0.23.0", "astpretty==3.0.0", "HTTPX==0.23.0"],
+            "httpx",
+            "0.13.3",
+            "0.23.0",
+        ),
+        (
+            ["My_Pkg==1.0", "astpretty==3.0.0"],
+            ["My_Pkg==2.0", "astpretty==3.0.0"],
+            "my-pkg",
+            "1.0",
+            "2.0",
+        ),
+        (
+            ["httpx>=0.13.0", "astpretty==3.0.0"],
+            ["httpx>=0.13.0", "astpretty==3.0.0"],
+            "httpx",
+            "0.13.3",
+            "0.23.0",
+        ),
+    ],
+)
+def test_requirement_source_fix_multiple_files_skips_unrelated(
+    monkeypatch, req_file, input_reqs, expected_reqs, dep_name, dep_version, fix_version
+):
+    logger = pretend.stub(warning=pretend.call_recorder(lambda s: None))
+    monkeypatch.setattr(requirement, "logger", logger)
+
+    _check_fixes(
+        input_reqs,
+        expected_reqs,
+        [req_file() for _ in input_reqs],
+        [
+            ResolvedFixVersion(
+                dep=ResolvedDependency(name=dep_name, version=Version(dep_version)),
+                version=Version(fix_version),
+            )
+        ],
+    )
+    assert len(logger.warning.calls) == 0
+
+
 def test_requirement_source_fix_specifier_match(req_file):
     _check_fixes(
         ["flask<1.0", "requests==2.0\nflask<=0.6"],
