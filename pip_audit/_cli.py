@@ -550,6 +550,7 @@ def audit() -> None:  # pragma: no cover
         skip_count = 0
         vuln_ignore_count = 0
         vulns_to_ignore = set(args.ignore_vulns)
+        matched_ignore_ids: set[str] = set()
         try:
             for spec, vulns in auditor.audit(source):
                 if spec.is_skipped():
@@ -564,6 +565,10 @@ def audit() -> None:  # pragma: no cover
                     logger.debug(f"Auditing {spec.name} ({spec.version})")
                     state.update_state(f"Auditing {spec.name} ({spec.version})")
                 if vulns_to_ignore:
+                    for vuln in vulns:
+                        matched_ignore_ids.update(
+                            ignore_id for ignore_id in vulns_to_ignore if vuln.has_any_id({ignore_id})
+                        )
                     filtered_vulns = [v for v in vulns if not v.has_any_id(vulns_to_ignore)]
                     vuln_ignore_count += len(vulns) - len(filtered_vulns)
                     vulns = filtered_vulns
@@ -581,6 +586,10 @@ def audit() -> None:  # pragma: no cover
                 "Tip: your network may be blocking this service. "
                 "Try another service with `-s SERVICE`"
             )
+
+        for ignore_id in dict.fromkeys(args.ignore_vulns):
+            if ignore_id not in matched_ignore_ids:
+                logger.warning("--ignore-vuln %s matched no vulnerability and may no longer be needed", ignore_id)
 
         # If the `--fix` flag has been applied, find a set of suitable fix versions and upgrade the
         # dependencies at the source

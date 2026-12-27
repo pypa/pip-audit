@@ -140,6 +140,60 @@ def test_plurals(capsys, monkeypatch, args, vuln_count, pkg_count, expected):
 
 
 @pytest.mark.parametrize(
+    "ignore_ids, expected_warnings",
+    [
+        (["CVE-1"], []),
+        (["CVE-404"], ["CVE-404"]),
+        (["CVE-1", "CVE-404"], ["CVE-404"]),
+    ],
+)
+def test_ignore_vuln_warns_for_unmatched_ids(capsys, monkeypatch, ignore_ids, expected_warnings):
+    dummysource = pretend.stub(fix=lambda a: None)
+    monkeypatch.setattr(pip_audit._cli, "PipSource", lambda *a, **kw: dummysource)
+
+    parser = pip_audit._cli._parser()
+    args = [item for ignore_id in ignore_ids for item in ("--ignore-vuln", ignore_id)]
+    monkeypatch.setattr(pip_audit._cli, "_parse_args", lambda *a: parser.parse_args(args))
+
+    result = [
+        (
+            pretend.stub(
+                is_skipped=lambda: False,
+                name="something",
+                canonical_name="something",
+                version=1,
+            ),
+            [
+                pretend.stub(
+                    fix_versions=[2],
+                    id="PYSEC-1",
+                    aliases={"CVE-1"},
+                    has_any_id=lambda ids: bool(ids & {"PYSEC-1", "CVE-1"}),
+                )
+            ],
+        )
+    ]
+    auditor = pretend.stub(audit=lambda a: result)
+    monkeypatch.setattr(pip_audit._cli, "Auditor", lambda *a, **kw: auditor)
+
+    try:
+        pip_audit._cli.audit()
+    except SystemExit:
+        pass
+
+    err = capsys.readouterr().err
+    warnings = [
+        line.split("WARNING:pip_audit._cli:", 1)[1]
+        for line in err.splitlines()
+        if line.startswith("WARNING:pip_audit._cli:--ignore-vuln ")
+    ]
+    assert warnings == [
+        f"--ignore-vuln {ignore_id} matched no vulnerability and may no longer be needed"
+        for ignore_id in expected_warnings
+    ]
+
+
+@pytest.mark.parametrize(
     "vuln_count, pkg_count, skip_count, print_format",
     [
         (1, 1, 0, True),
