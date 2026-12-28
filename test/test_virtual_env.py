@@ -1,5 +1,6 @@
 import subprocess
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 import pretend
 import pytest
@@ -41,6 +42,24 @@ def test_virtual_env_failed_package_installation(monkeypatch):
         ve = VirtualEnv(["flask==2.0.1"])
         with pytest.raises(VirtualEnvError):
             ve.create(ve_dir)
+
+
+def test_virtual_env_failed_package_build_guidance(monkeypatch, caplog):
+    failure = _subprocess.CalledProcessError("pip exited with 1", stderr="synthetic build failure")
+
+    def run_mock(args, **kwargs):
+        if "--dry-run" in args:
+            raise failure
+        return ""
+
+    monkeypatch.setattr(_virtual_env, "run", run_mock)
+    ve = VirtualEnv(["example-package"])
+    with pytest.raises(VirtualEnvError, match="package rather than pip-audit") as exc_info:
+        ve.post_setup(SimpleNamespace(env_exe="python"))
+
+    assert exc_info.value.__cause__ is failure
+    assert "synthetic build failure" in caplog.text
+    assert "pip's error output above" in str(exc_info.value)
 
 
 def test_virtual_env_failed_pip_upgrade(monkeypatch):

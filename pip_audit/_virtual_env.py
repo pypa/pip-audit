@@ -165,9 +165,12 @@ class VirtualEnv(venv.EnvBuilder):
             try:
                 run(package_install_cmd, log_stdout=True, state=self._state)
             except CalledProcessError as cpe:
-                # TODO: Propagate the subprocess's error output better here.
                 logger.error(f"internal pip failure: {cpe.stderr}")
-                raise VirtualEnvError(f"Failed to install packages: {package_install_cmd}") from cpe
+                raise VirtualEnvError(
+                    "Failed to install packages in the isolated environment. "
+                    "Check pip's error output above. If pip reports a build failure, "
+                    "the problem may be with the package rather than pip-audit."
+                ) from cpe
 
             self._state.update_state("Processing package list from isolated environment")
 
