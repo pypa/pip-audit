@@ -27,19 +27,17 @@ def test_virtual_env_incorrect_usage():
 
 
 def test_virtual_env_failed_package_installation(monkeypatch):
-    original_run = _subprocess.run
-
     def run_mock(args, **kwargs):
         if "flask==2.0.1" in args:
             raise _subprocess.CalledProcessError("barf", stderr="")
-        # If it's not the package installation command, then call the original run
-        return original_run(args, **kwargs)
+        # Simulate a successful pip upgrade; the install failure is the behavior under test.
+        assert {"install", "--upgrade", "pip"}.issubset(set(args))
 
     monkeypatch.setattr(_virtual_env, "run", run_mock)
 
     with TemporaryDirectory() as ve_dir:
         ve = VirtualEnv(["flask==2.0.1"])
-        with pytest.raises(VirtualEnvError):
+        with pytest.raises(VirtualEnvError, match="Failed to install packages"):
             ve.create(ve_dir)
 
 
