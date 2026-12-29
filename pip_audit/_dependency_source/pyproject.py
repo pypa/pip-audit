@@ -52,6 +52,8 @@ class PyProjectSource(DependencySource):
         `state` is an `AuditState` to use for state callbacks.
         """
         self.filename = filename
+        self._index_url = index_url
+        self._extra_index_urls = extra_index_urls
         self.state = state
 
     def collect(self) -> Iterator[Dependency]:
@@ -95,7 +97,12 @@ class PyProjectSource(DependencySource):
                 req_file.flush()
 
                 # Try to install the generated requirements file.
-                ve = VirtualEnv(install_args=["-r", req_file.name], state=self.state)
+                ve = VirtualEnv(
+                    install_args=["-r", req_file.name],
+                    index_url=self._index_url,
+                    extra_index_urls=self._extra_index_urls,
+                    state=self.state,
+                )
                 try:
                     ve.create(ve_dir)
                 except VirtualEnvError as exc:
