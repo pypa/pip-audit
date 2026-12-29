@@ -17,6 +17,10 @@ All versions prior to 0.0.9 are untracked.
 * Deduplicate vulnerability results that share the same PYSEC identifier.
   ([#1068](https://github.com/pypa/pip-audit/issues/1068))
 
+* Forward `--index-url` and `--extra-index-url` to dependency resolution for
+  `pyproject.toml` project paths
+  ([#1197](https://github.com/pypa/pip-audit/issues/1197))
+
 ## [2.10.1]
 
 ### Fixed
