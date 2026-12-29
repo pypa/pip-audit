@@ -95,9 +95,57 @@ dependencies = [
     assert len(specs) == len(set(specs))
 
 
+def test_pyproject_source_index_urls(monkeypatch, req_file):
+    captured: dict = {}
+
+    class MockVirtualEnv:
+        def __init__(
+            self,
+            install_args: list[str],
+            index_url: str | None = None,
+            extra_index_urls: list[str] | None = None,
+            state: AuditState = AuditState(),
+        ) -> None:
+            captured["install_args"] = install_args
+            captured["index_url"] = index_url
+            captured["extra_index_urls"] = extra_index_urls
+
+        def create(self, dir: Path) -> None:
+            pass
+
+        @property
+        def installed_packages(self):
+            return [("flask", Version("2.0.1"))]
+
+    filename = req_file()
+    with open(filename, "w") as f:
+        f.write('[project]\ndependencies = ["flask==2.0.1"]\n')
+    source = pyproject.PyProjectSource(
+        filename,
+        index_url="https://packages.example.com/simple",
+        extra_index_urls=["https://extra1.example.com/simple", "https://extra2.example.com/simple"],
+    )
+    monkeypatch.setattr(pyproject, "VirtualEnv", MockVirtualEnv)
+
+    specs = list(source.collect())
+    assert specs == [ResolvedDependency("flask", Version("2.0.1"))]
+    assert captured["install_args"][0] == "-r"
+    assert captured["index_url"] == "https://packages.example.com/simple"
+    assert captured["extra_index_urls"] == [
+        "https://extra1.example.com/simple",
+        "https://extra2.example.com/simple",
+    ]
+
+
 def test_pyproject_source_virtualenv_error(monkeypatch, req_file):
     class MockVirtualEnv:
-        def __init__(self, install_args: list[str], state: AuditState) -> None:
+        def __init__(
+            self,
+            install_args: list[str],
+            index_url: str | None = None,
+            extra_index_urls: list[str] | None = None,
+            state: AuditState = AuditState(),
+        ) -> None:
             pass
 
         def create(self, dir: Path) -> None:
