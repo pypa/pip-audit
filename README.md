@@ -55,7 +55,7 @@ with support from Google, and is currently maintained under the
 
 ## Installation
 
-`pip-audit` requires Python 3.10 or newer, and can be installed directly via `pip`:
+`pip-audit` requires Python 3.11 or newer, and can be installed directly via `pip`:
 
 ```bash
 python -m pip install pip-audit
