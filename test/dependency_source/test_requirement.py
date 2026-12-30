@@ -790,6 +790,16 @@ def test_requirement_source_disable_pip(req_file):
     assert specs == [ResolvedDependency("flask", Version("2.0.1"))]
 
 
+def test_requirement_source_disable_pip_environment_markers(req_file):
+    source = _init_requirement(
+        [(req_file(), 'flask==1.0; python_version < "3"\nflask==2.0; python_version >= "3"')],
+        disable_pip=True,
+        no_deps=True,
+    )
+
+    assert list(source.collect()) == [ResolvedDependency("flask", Version("2.0"))]
+
+
 def test_requirement_source_disable_pip_without_no_deps(req_file):
     # In order to use `--disable-pip`, the requirements file must either be hashed or `--no-deps`
     # must be provided.
