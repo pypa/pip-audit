@@ -8,6 +8,14 @@ All versions prior to 0.0.9 are untracked.
 
 ## [Unreleased]
 
+### Removed
+
+* `pip-audit` no longer supports the Ecosyste.ms vulnerability service.
+  This is a **breaking change** for users of `--vulnerability-service=esms`
+  or `PIP_AUDIT_VULNERABILITY_SERVICE=esms`. Remove the setting to use PyPI
+  (the default) or change its value to `osv`
+  ([#1183](https://github.com/pypa/pip-audit/issues/1183))
+
 ### Fixed
 
 * Editable requirements skipped with `--skip-editable` no longer require a hash
