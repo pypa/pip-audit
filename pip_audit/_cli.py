@@ -68,7 +68,7 @@ def _output_io(name: Path) -> Iterator[IO[str]]:  # pragma: no cover
 
 
 @enum.unique
-class OutputFormatChoice(str, enum.Enum):
+class OutputFormatChoice(enum.StrEnum):
     """
     Output formats supported by the `pip-audit` CLI.
     """
@@ -98,7 +98,7 @@ class OutputFormatChoice(str, enum.Enum):
 
 
 @enum.unique
-class VulnerabilityServiceChoice(str, enum.Enum):
+class VulnerabilityServiceChoice(enum.StrEnum):
     """
     Python vulnerability services supported by `pip-audit`.
     """
@@ -111,7 +111,7 @@ class VulnerabilityServiceChoice(str, enum.Enum):
 
 
 @enum.unique
-class VulnerabilityDescriptionChoice(str, enum.Enum):
+class VulnerabilityDescriptionChoice(enum.StrEnum):
     """
     Whether or not vulnerability descriptions should be added to the `pip-audit` output.
     """
@@ -135,7 +135,7 @@ class VulnerabilityDescriptionChoice(str, enum.Enum):
 
 
 @enum.unique
-class VulnerabilityAliasChoice(str, enum.Enum):
+class VulnerabilityAliasChoice(enum.StrEnum):
     """
     Whether or not vulnerability aliases should be added to the `pip-audit` output.
     """
@@ -159,7 +159,7 @@ class VulnerabilityAliasChoice(str, enum.Enum):
 
 
 @enum.unique
-class ProgressSpinnerChoice(str, enum.Enum):
+class ProgressSpinnerChoice(enum.StrEnum):
     """
     Whether or not `pip-audit` should display a progress spinner.
     """

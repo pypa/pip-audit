@@ -321,9 +321,7 @@ class RequirementSource(DependencySource):
                 )
                 continue
             if req.marker is not None and not req.marker.evaluate():
-                # TODO(ww): Remove this `no cover` pragma once we're 3.10+.
-                # See: https://github.com/nedbat/coveragepy/issues/198
-                continue  # pragma: no cover
+                continue
 
             duplicate_req_specifier = req_specifiers.get(req.name)
 
