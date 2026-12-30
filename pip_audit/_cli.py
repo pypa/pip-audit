@@ -32,7 +32,7 @@ from pip_audit._format import (
     MarkdownFormat,
     VulnerabilityFormat,
 )
-from pip_audit._service import EcosystemsService, OsvService, PyPIService
+from pip_audit._service import OsvService, PyPIService
 from pip_audit._service.interface import ConnectionError as VulnServiceConnectionError
 from pip_audit._service.interface import (
     Dependency,
@@ -68,7 +68,7 @@ def _output_io(name: Path) -> Iterator[IO[str]]:  # pragma: no cover
 
 
 @enum.unique
-class OutputFormatChoice(str, enum.Enum):
+class OutputFormatChoice(enum.StrEnum):
     """
     Output formats supported by the `pip-audit` CLI.
     """
@@ -98,21 +98,20 @@ class OutputFormatChoice(str, enum.Enum):
 
 
 @enum.unique
-class VulnerabilityServiceChoice(str, enum.Enum):
+class VulnerabilityServiceChoice(enum.StrEnum):
     """
     Python vulnerability services supported by `pip-audit`.
     """
 
     Osv = "osv"
     Pypi = "pypi"
-    Esms = "esms"
 
     def __str__(self) -> str:
         return self.value
 
 
 @enum.unique
-class VulnerabilityDescriptionChoice(str, enum.Enum):
+class VulnerabilityDescriptionChoice(enum.StrEnum):
     """
     Whether or not vulnerability descriptions should be added to the `pip-audit` output.
     """
@@ -136,7 +135,7 @@ class VulnerabilityDescriptionChoice(str, enum.Enum):
 
 
 @enum.unique
-class VulnerabilityAliasChoice(str, enum.Enum):
+class VulnerabilityAliasChoice(enum.StrEnum):
     """
     Whether or not vulnerability aliases should be added to the `pip-audit` output.
     """
@@ -160,7 +159,7 @@ class VulnerabilityAliasChoice(str, enum.Enum):
 
 
 @enum.unique
-class ProgressSpinnerChoice(str, enum.Enum):
+class ProgressSpinnerChoice(enum.StrEnum):
     """
     Whether or not `pip-audit` should display a progress spinner.
     """
@@ -450,8 +449,6 @@ def audit() -> None:  # pragma: no cover
         service = OsvService(cache_dir=args.cache_dir, timeout=args.timeout, osv_url=args.osv_url)
     elif args.vulnerability_service is VulnerabilityServiceChoice.Pypi:
         service = PyPIService(cache_dir=args.cache_dir, timeout=args.timeout)
-    elif args.vulnerability_service is VulnerabilityServiceChoice.Esms:
-        service = EcosystemsService(cache_dir=args.cache_dir, timeout=args.timeout)
     else:
         assert_never(args.vulnerability_service)  # pragma: no cover
 
